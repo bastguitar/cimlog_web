@@ -6,6 +6,7 @@ import { ChampSnosm, ChampDateTime, MenuFlottant } from './ChampsSnosm'
 import SchemaAvalanche from './SchemaAvalanche'
 import { ICONES_TYPE_AVALANCHE, ICONES_NIVEAU_RISQUE, COULEURS_TAILLE_AVALANCHE } from './IconesAvalanche'
 import {
+  contientAutre,
   OPTIONS_ENCADREMENT,
   OPTIONS_DIPLOME_ENCADRANT,
   OPTIONS_TYPE_DOMAINE,
@@ -129,7 +130,8 @@ const GROUPES_GENERAL = [
       { cle: 'county', label: 'Département', classe: 'champ-departement-snosm' },
       { cle: 'snosm_nature_operation', label: 'Nature de l’opération', type: 'radio', options: OPTIONS_NATURE_OPERATION },
       // options : voir groupesAvecReferentiels (Cim'Alerte fait foi, ReferentielActivites dans Grist).
-      { cle: 'activity', label: 'Nature de l’activité', type: 'liste', options: [] },
+      // champLie : précision libre quand l'activité choisie est un « Autre(s) … » (remplace ce choix sur le TO).
+      { cle: 'activity', label: 'Nature de l’activité', type: 'liste', options: [], champLie: 'snosm_activite_autre' },
       { cle: 'alt', label: 'Altitude (m)' },
       // Coordonnées en degrés décimaux « lat, lon » — telles qu'envoyées au SNOSM et imprimées sur le TO
       // (décision utilisateur, 21/11/2026). Reprises de Cim'Alerte (CoordonneesGPS), normalisées à
@@ -138,7 +140,15 @@ const GROUPES_GENERAL = [
       // maxSuggestions : les 10 choix météo dépassaient la limite par défaut (8) — certains
       // (Tempête de neige, Venteux) n'apparaissaient jamais dans le menu sans les taper (décision
       // utilisateur : tout le menu doit être visible d'un coup, façon menu déroulant classique).
-      { cle: 'snosm_meteo', label: 'Météo', type: 'tags', options: OPTIONS_METEO, maxSuggestions: OPTIONS_METEO.length, listeFermee: true },
+      {
+        cle: 'snosm_meteo',
+        label: 'Météo',
+        type: 'tags',
+        options: OPTIONS_METEO,
+        maxSuggestions: OPTIONS_METEO.length,
+        listeFermee: true,
+        champLie: 'snosm_meteo_autre',
+      },
     ],
   },
   {
@@ -531,6 +541,7 @@ const GROUPES_IMPLIQUE = [
       options: OPTIONS_LOCALISATION_BLESSURE,
       maxSuggestions: OPTIONS_LOCALISATION_BLESSURE.length,
       listeFermee: true,
+      champLie: 'snosm_localisation_blessure_autre',
     },
     {
       cle: 'snosm_type_blessure',
@@ -539,8 +550,15 @@ const GROUPES_IMPLIQUE = [
       options: OPTIONS_TYPE_BLESSURE,
       maxSuggestions: OPTIONS_TYPE_BLESSURE.length,
       listeFermee: true,
+      champLie: 'snosm_type_blessure_autre',
     },
-    { cle: 'snosm_circonstances_liste', label: 'Circonstance SNOSM (victime)', type: 'liste', options: OPTIONS_CIRCONSTANCES_VICTIME },
+    {
+      cle: 'snosm_circonstances_liste',
+      label: 'Circonstance SNOSM (victime)',
+      type: 'liste',
+      options: OPTIONS_CIRCONSTANCES_VICTIME,
+      champLie: 'snosm_circonstances_liste_autre',
+    },
   ],
   [
     { cle: 'snosm_destination', label: 'Destination', type: 'destination', icone: <IconeMaison /> },
@@ -704,7 +722,10 @@ function brouillonFicheDepuis(fiche, referentiels) {
  * qu'à l'ajout à la volée d'un impliqué saisi à la main (voir ajouterImplique). */
 function brouillonUneVictimeDepuis(v) {
   const bv = {}
-  for (const c of [...CHAMPS_IMPLIQUE, ...CHAMPS_AVALANCHE_VICTIME]) bv[c.cle] = v[c.cle] ?? valeurInitiale(c.type)
+  for (const c of [...CHAMPS_IMPLIQUE, ...CHAMPS_AVALANCHE_VICTIME]) {
+    bv[c.cle] = v[c.cle] ?? valeurInitiale(c.type)
+    if (c.champLie) bv[c.champLie] = v[c.champLie] ?? ''
+  }
   // Statut (victime/témoin/encadrant) : reclassé depuis StatutPersonne (Cim'Alerte, minuscules sans accent).
   if (!bv.snosm_statut) {
     const statut = snosmStatutDepuis(v.statut_personne)
@@ -1484,6 +1505,8 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
                               description={c}
                               valeur={brouillonVictimes[v.id]?.[c.cle]}
                               onChange={(val) => majChampVictime(v.id, c.cle, val)}
+                              valeurLiee={c.champLie ? brouillonVictimes[v.id]?.[c.champLie] : undefined}
+                              onChangeLiee={c.champLie ? (val) => majChampVictime(v.id, c.champLie, val) : undefined}
                               brouillon={brouillonVictimes[v.id]}
                               idPrefix={v.id}
                               destinations={destinationsEvac}
@@ -1598,7 +1621,8 @@ function ChampsLecture({ champs, source }) {
     const valeur = source[c.cle]
     // "[]" : jsonb vide côté Cim'Alerte, sérialisé en texte tel quel par Grist — pas une vraie valeur.
     const vide = valeur == null || valeur === '' || valeur === '[]'
-    const valeurLiee = c.champLie ? source[c.champLie] : null
+    // Précision d'un « Autre » : affichée seulement si un choix « autre » est encore sélectionné.
+    const valeurLiee = c.champLie && (c.type === 'radio-texte' || contientAutre(valeur)) ? source[c.champLie] : null
     return (
       <Detail key={c.cle} label={c.label}>
         {c.type === 'checkbox' ? (valeur ? 'Oui' : 'Non') : vide ? '—' : String(valeur)}

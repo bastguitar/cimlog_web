@@ -167,6 +167,10 @@ const CHAMPS_SNOSM_INTERVENTION: Array<[string, string, TypeChamp]> = [
   ['snosm_arrivee_lieux_le', 'SnosmArriveeLieuxLe', 'datetime'],
   ['snosm_fin_operation_le', 'SnosmFinOperationLe', 'datetime'],
   ['snosm_meteo', 'SnosmMeteo', 'text'],
+  // Précisions libres d'un choix « Autre(s) » (Météo, Nature de l'activité) — remplacent « autre » sur le
+  // TO seulement ; le choix fermé reste seul exporté vers le SNOSM (28/11/2026).
+  ['snosm_meteo_autre', 'SnosmMeteoAutre', 'text'],
+  ['snosm_activite_autre', 'SnosmActiviteAutre', 'text'],
   ['snosm_nature_operation', 'SnosmNatureOperation', 'text'],
   ['snosm_type_domaine', 'SnosmTypeDomaine', 'text'],
   ['snosm_encadrement', 'SnosmEncadrement', 'text'],
@@ -260,6 +264,10 @@ const CHAMPS_SNOSM_VICTIME: Array<[string, string, TypeChamp]> = [
   ['snosm_commune', 'SnosmCommune', 'text'],
   ['snosm_pays', 'SnosmPays', 'text'],
   ['snosm_circonstances_liste', 'SnosmCirconstancesListe', 'text'],
+  // Précisions libres d'un choix « Autre(s) » (blessures, circonstance) — TO seulement, pas d'export SNOSM.
+  ['snosm_localisation_blessure_autre', 'SnosmLocalisationBlessureAutre', 'text'],
+  ['snosm_type_blessure_autre', 'SnosmTypeBlessureAutre', 'text'],
+  ['snosm_circonstances_liste_autre', 'SnosmCirconstancesListeAutre', 'text'],
   ['snosm_destination', 'SnosmDestination', 'text'],
   ['snosm_fin_prise_en_charge_le', 'SnosmFinPriseEnChargeLe', 'datetime'],
   ['snosm_avalanche_moyens_localisation', 'SnosmAvalancheMoyensLocalisation', 'text'],

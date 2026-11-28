@@ -772,3 +772,32 @@ export const OPTIONS_TECHNIQUES_EVACUATION = [
   'DEPLACEMENT ENCORDE',
 ]
 
+
+// ---------------------------------------------------------------------------------------------------
+// Choix « Autre » / « Autres » + précision libre (Localisation et Type de blessure, Circonstance SNOSM,
+// Météo, Nature de l'activité — décision utilisateur, 28/11/2026). Le choix lui-même reste la valeur du
+// vocabulaire fermé (c'est lui qui est exporté vers le SNOSM, jamais réécrit) ; la précision vit dans
+// une colonne à part (champLie, ex. snosm_meteo_autre) et ne remplace « autre » que sur le TO.
+// ---------------------------------------------------------------------------------------------------
+
+/** « Autre », « Autres », « Autres sports de glisse », « Autre activité sportive »… (insensible à la casse). */
+export const estAutre = (v) => /^autres?(\s|$)/i.test(String(v ?? '').trim())
+
+/** Valeurs d'un champ à choix multiple (« a, b, c ») — même découpe que ChampTags (virgules entre parenthèses ignorées). */
+export const valeursMultiples = (valeur) =>
+  String(valeur ?? '')
+    .split(/,(?![^(]*\))/)
+    .map((v) => v.trim())
+    .filter(Boolean)
+
+/** Vrai si au moins un des choix (simple ou multiple) est un « autre ». */
+export const contientAutre = (valeur) => valeursMultiples(valeur).some(estAutre)
+
+/** Remplace chaque choix « autre » par la précision saisie (inchangé sans précision) — pour le TO. */
+export function remplacerAutre(valeur, precision) {
+  const p = String(precision ?? '').trim()
+  if (!valeur || !p) return valeur || null
+  return valeursMultiples(valeur)
+    .map((v) => (estAutre(v) ? p : v))
+    .join(', ')
+}

@@ -1,6 +1,7 @@
 /** Champs de saisie réutilisables pour le formulaire SNOSM, pilotés par la description déclarative des groupes (voir FicheSnosm). */
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { contientAutre } from '../../lib/optionsSnosm'
 
 function formatDateTimeLocal(iso) {
   if (!iso) return ''
@@ -802,8 +803,31 @@ export function ChampDateTime({ label, valeur, onChange, disabled }) {
   )
 }
 
-/** Rendu générique d'un champ, piloté par la description déclarative des onglets SNOSM (voir OngletSnosm). */
-export function ChampSnosm({ description, valeur, onChange, secouristes, destinations, valeurLiee, onChangeLiee, brouillon, idPrefix }) {
+/**
+ * Rendu générique d'un champ, piloté par la description déclarative des onglets SNOSM (voir OngletSnosm).
+ * Un champ à choix (liste, tags…) qui porte un `champLie` affiche en plus une case « Précision » dès
+ * qu'un choix « Autre »/« Autres » est sélectionné — le texte saisi remplace « autre » sur le TO
+ * (voir remplacerAutre). Le type 'radio-texte' gère déjà sa propre case de précision, toujours visible.
+ */
+export function ChampSnosm(props) {
+  const { description, valeur, valeurLiee, onChangeLiee, brouillon } = props
+  const champ = <ChampSnosmSeul {...props} />
+  if (!description.champLie || description.type === 'radio-texte' || !onChangeLiee || !contientAutre(valeur)) return champ
+  if (description.visibleSi && !description.visibleSi(brouillon ?? {})) return champ
+  return (
+    <>
+      {champ}
+      <ChampTexte
+        label={`Précision (${description.label.toLowerCase()})`}
+        valeur={valeurLiee}
+        onChange={onChangeLiee}
+        classe="champ-precision-autre-snosm"
+      />
+    </>
+  )
+}
+
+function ChampSnosmSeul({ description, valeur, onChange, secouristes, destinations, valeurLiee, onChangeLiee, brouillon, idPrefix }) {
   const { label, type, options, placeholderLie } = description
   // `name` unique par instance pour les champs radio — sans ça, plusieurs victimes rendant chacune
   // un champ "Sexe" (ou les radios avalanche par victime) partagent le même `name` dérivé du label,

@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf'
 import logoCrsUrl from '../assets/logo-crs.png'
 import { departementDeSection, groupeDe } from './sections'
 import { gpsDecimal } from './gps'
+import { remplacerAutre } from './optionsSnosm'
 
 /**
  * Génère le « TO » (télégramme officiel, IFSM — Intervention des Formations
@@ -300,7 +301,8 @@ export function construireModeleTO(fiche, { sectionNom, formation = false } = {}
     },
     natureOperation: {
       natureIntervention: fiche.snosm_nature_operation || 'Secours en montagne',
-      natureActivite: fiche.activity ? premiereMajusculeSeule(fiche.activity) : null,
+      // « Autre(s) … » remplacé par la précision saisie (snosm_activite_autre), s'il y en a une.
+      natureActivite: fiche.activity ? premiereMajusculeSeule(remplacerAutre(fiche.activity, fiche.snosm_activite_autre)) : null,
     },
     // Encadrement professionnel uniquement : diplôme + carte pro de l'encadrant (décision utilisateur,
     // 08/11/2026). Absent (null) pour les autres encadrements — la ligne disparaît alors du TO.
@@ -371,8 +373,15 @@ export function construireModeleTO(fiche, { sectionNom, formation = false } = {}
           .join(', ') || null,
       etatMedical: v.snosm_etat_medical,
       // Minuscules (décision utilisateur) — la mise en majuscules ne sert qu'aux menus de saisie.
-      circonstance: v.snosm_circonstances_liste ? v.snosm_circonstances_liste.toLowerCase() : null,
-      natureBlessures: [v.snosm_localisation_blessure, v.snosm_type_blessure].filter(Boolean).join(' — ').toLowerCase() || null,
+      // Un choix « Autre(s) » est remplacé par sa précision (texte saisi gardé tel quel, sans mise en minuscules).
+      circonstance: remplacerAutre(v.snosm_circonstances_liste?.toLowerCase(), v.snosm_circonstances_liste_autre),
+      natureBlessures:
+        [
+          remplacerAutre(v.snosm_localisation_blessure?.toLowerCase(), v.snosm_localisation_blessure_autre),
+          remplacerAutre(v.snosm_type_blessure?.toLowerCase(), v.snosm_type_blessure_autre),
+        ]
+          .filter(Boolean)
+          .join(' — ') || null,
       destination: v.snosm_destination,
       // Heure de dépose (Heure fin de prise en charge, onglet Impliqué — préremplie depuis la dépose
       // Cim'Alerte), affichée à côté de la destination (décision utilisateur, 21/11/2026).
