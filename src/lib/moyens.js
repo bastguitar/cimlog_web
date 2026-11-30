@@ -8,6 +8,8 @@
  * Dragon 38-2 », « Dragon 38-1 et GMSP 26 »…) et `moyens_engages` (liste
  * Cim'Alerte jointe par « , » — c'est là seulement que figurent SDIS ou les
  * équipes terrestres sur les fiches récentes, `helicopter` y étant vide).
+ * Plus `snosm_helicopteres` (onglet SNOSM, 30/11/2026) : hélicoptère(s) complété(s) à la main sur la
+ * fiche quand Cim'Alerte n'en avait pas — sans lui, la colonne restait vide alors que la fiche était remplie.
  */
 
 /** Clé de comparaison : sans accents, sans casse, espaces resserrés, « 38.1 » = « 38-1 ». */
@@ -43,7 +45,7 @@ const decouper = (texte) =>
 /** Moyens réels (graphie d'origine), sans doublon (comparés par cleMoyen). */
 export function moyensDe(s) {
   const vus = new Map()
-  for (const m of [...decouper(s.helicopter), ...decouper(s.moyens_engages)]) {
+  for (const m of [...decouper(s.helicopter), ...decouper(s.moyens_engages), ...decouper(s.snosm_helicopteres)]) {
     const cle = cleMoyen(m)
     if (!cle || CLES_SANS_MOYEN.has(cle) || CLES_REGULATION.has(cle)) continue
     if (!vus.has(cle)) vus.set(cle, m)

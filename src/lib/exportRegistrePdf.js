@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf'
 import { autoTable } from 'jspdf-autotable'
 import logoCrsUrl from '../assets/logo-crs.png'
-import { sansCodePostal, nomSeul } from './registre'
+import { sansCodePostal, equipeDe } from './registre'
 import { libelleMoyens } from './moyens'
 import { texteImprimable } from './telegrammeTO'
 import {
@@ -11,6 +11,7 @@ import {
   origineDe,
   motifDe,
   pastilleMedDe,
+  activiteDe,
 } from './champsRegistre'
 
 /**
@@ -94,11 +95,11 @@ export async function exporterRegistrePdf(evenements, { annee, mois, section, av
       origine: t(origineDe(s)),
       commune: t([sansCodePostal(s.com), s.massif].filter(Boolean).join('\n')),
       lieu: t(s.lieu),
-      activite: t([s.activity, motifDe(s)].filter(Boolean).join('\n')),
+      activite: t([activiteDe(s), motifDe(s)].filter(Boolean).join('\n')),
       etat: t(etatsMedicauxDe(s).join('\n')),
       pathologies: t(pathologiesDe(s)),
       moyen: t([libelleMoyens(s), pastilleMedDe(s)].filter(Boolean).join('\n')),
-      equipe: t((s.team ?? []).map(nomSeul).join(', ')),
+      equipe: t(equipeDe(s).join(', ')),
     }
     return colonnes.map((c) => cellules[c.cle])
   })

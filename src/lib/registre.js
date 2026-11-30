@@ -47,6 +47,25 @@ export function nomSeul(equipier) {
   return nom.length > 0 ? nom.join(' ') : sansSection
 }
 
+// Grades posés devant le nom dans l'effectif SNOSM (matricules_secouristes, grade_secouristes.sql côté Track'Alerte).
+const GRADE_EN_TETE = /^(?:Cdt|Cne|BM|BC|Gpx stagiaire|Gpx|PA)\s+/
+
+/**
+ * Noms de famille de l'équipe pour la colonne « Équipe » du Registre (30/11/2026) : l'équipe
+ * Cim'Alerte (`team`) puis l'effectif CRS engagé saisi dans l'onglet SNOSM (`equipe_snosm`, sans le
+ * grade), sans doublon — la fiche montrait une équipe quand le Registre affichait « — ».
+ */
+export function equipeDe(s) {
+  const noms = new Map()
+  const ajouter = (nom) => {
+    const cle = nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+    if (nom && !noms.has(cle)) noms.set(cle, nom)
+  }
+  for (const e of s.team ?? []) ajouter(nomSeul(e))
+  for (const e of s.equipe_snosm ?? []) ajouter(nomSeul(String(e).replace(GRADE_EN_TETE, '')))
+  return [...noms.values()]
+}
+
 /**
  * Point d'entrée unique vers l'Edge Function `grist` (voir
  * supabase/functions/grist) — jamais d'appel direct à l'API Grist depuis le

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listerAnnee, sansCodePostal, nomSeul, ficheSecours } from '../lib/registre'
+import { listerAnnee, sansCodePostal, equipeDe, ficheSecours } from '../lib/registre'
 import { STATUTS } from '../lib/statuts'
 import { couleurSection, groupeDe } from '../lib/sections'
 import { regrouperParSemaine, libelleSemaine, numeroSemaine, titreJournee } from '../lib/semaines'
@@ -16,6 +16,8 @@ import {
   origineDe,
   avecMoyenEngage,
   motifDe,
+  activiteDe,
+  estMedicalise,
 } from '../lib/champsRegistre'
 import { exporterRegistrePdf } from '../lib/exportRegistrePdf'
 
@@ -242,7 +244,7 @@ export default function Registre({ fSections }) {
                         </td>
                         <td>{s.lieu || '—'}</td>
                         <td>
-                          <div className="cellule-principale-registre cellule-activite-registre">{s.activity || '—'}</div>
+                          <div className="cellule-principale-registre cellule-activite-registre">{activiteDe(s) || '—'}</div>
                           {motifDe(s) && <div className="cellule-sous-registre">{motifDe(s)}</div>}
                         </td>
                         <td>
@@ -257,7 +259,7 @@ export default function Registre({ fSections }) {
                               décision (pas de moyens, SDIS…) est le texte juste au-dessus. */}
                           {estRegulation(s) ? (
                             <span className="pastille-med-registre pastille-regulation-registre">RÉGULATION</span>
-                          ) : s.is_med ? (
+                          ) : estMedicalise(s) ? (
                             <span className="pastille-med-registre">MED</span>
                           ) : (
                             avecMoyenEngage(s) && (
@@ -265,7 +267,7 @@ export default function Registre({ fSections }) {
                             )
                           )}
                         </td>
-                        <td>{(s.team ?? []).map(nomSeul).join(', ') || '—'}</td>
+                        <td>{equipeDe(s).join(', ') || '—'}</td>
                         <td>
                           <button
                             type="button"

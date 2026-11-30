@@ -479,7 +479,7 @@ async function listerEvenements(
     args.push(Math.floor(new Date(fin).getTime() / 1000))
   }
 
-  const [lignes, lignesVictimes] = await Promise.all([
+  const [lignes, lignesVictimes, lignesEquipe] = await Promise.all([
     requeteGrist(
       docId,
       apiKey,
@@ -492,10 +492,27 @@ async function listerEvenements(
       `select v.* from Victimes v join Interventions i on i.EventId = v.EventId where i.Section in (${placeholders})${filtre}`,
       args
     ),
+    // Juste les noms de l'effectif CRS engagé saisi dans l'onglet SNOSM (30/11/2026) : la colonne
+    // Équipe du Registre restait vide quand Cim'Alerte n'avait pas d'équipe (Secouristes) alors que
+    // la fiche en montrait une. Le reste de l'effectif (rôle, horaires) reste réservé à la fiche.
+    requeteGrist(
+      docId,
+      apiKey,
+      `select e.EventId, e.Personne from EffectifsEngages e join Interventions i on i.EventId = e.EventId where i.Section in (${placeholders})${filtre} order by e.id`,
+      args
+    ).catch((e) => {
+      // Complément d'affichage seulement : en cas d'échec, le Registre se charge quand même (équipe Cim'Alerte seule).
+      console.error('Effectif engagé non chargé pour le Registre :', e)
+      return []
+    }),
   ])
   const victimes = groupeParEvenement(lignesVictimes as Array<Record<string, unknown> & { EventId: number }>, versVictimeApp)
+  const equipe = groupeParEvenement(lignesEquipe as Array<Record<string, unknown> & { EventId: number }>, (f) => String(f.Personne ?? '').trim())
   const vide = new Map<number, unknown[]>()
-  return lignes.map((f) => versEvenementApp(f, victimes, vide))
+  return lignes.map((f) => ({
+    ...versEvenementApp(f, victimes, vide),
+    equipe_snosm: (equipe.get(f.EventId as number) ?? []).filter(Boolean),
+  }))
 }
 
 async function ficheEvenement(docId: string, apiKey: string, squadCodes: string[], eventId: number) {

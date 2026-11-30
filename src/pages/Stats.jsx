@@ -3,6 +3,7 @@ import { listerAnnee, listerPeriode } from '../lib/registre'
 import { cleMoyen, estHorsCRS, estRegulation, estSansMoyen as sansAucunMoyen, moyensDe } from '../lib/moyens'
 import { OPTIONS_ETAT_MEDICAL } from '../lib/optionsSnosm'
 import { exporterBilanPdf } from '../lib/exportRegistrePdf'
+import { estMedicalise } from '../lib/champsRegistre'
 
 const MOIS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc']
 const JOUR_MS = 24 * 60 * 60 * 1000
@@ -253,7 +254,7 @@ export default function Stats({ poste, fSections }) {
   const totalPrecedent = precedentsFiltres.length
   const delta = totalPrecedent > 0 ? Math.round(((total - totalPrecedent) / totalPrecedent) * 100) : null
   const totalVictimes = evenementsVisibles.reduce((n, s) => n + (s.victimes?.length ?? 0), 0)
-  const medicalisees = evenementsVisibles.filter((s) => s.is_med).length
+  const medicalisees = evenementsVisibles.filter(estMedicalise).length
   const pctMedicalisees = total > 0 ? Math.round((medicalisees / total) * 100) : 0
 
   const bilan = useMemo(() => bilanMensuel(evenementsPeriode), [evenementsPeriode])
