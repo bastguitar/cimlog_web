@@ -53,9 +53,15 @@ export function moyensDe(s) {
 
 export const estSansMoyen = (s) => moyensDe(s).length === 0
 
-/** Régulation alerte : drapeau Cim'Alerte (clôture sans aucun statut), ou « Régulation » saisi comme moyen. */
+/**
+ * Régulation alerte : drapeau Cim'Alerte (clôture sans aucun statut), ou « Régulation » saisi comme
+ * moyen, ou — fiches de l'ancien logiciel — « Pas de moyens engagés » pour seul moyen : c'était sa
+ * façon de noter une régulation (30/11/2026, demandé, aligné sur Track'Alerte, src/lib/moyens.js).
+ */
 export const estRegulation = (s) =>
-  Boolean(s.regulation) || decouper(s.helicopter).some((m) => CLES_REGULATION.has(cleMoyen(m)))
+  Boolean(s.regulation) ||
+  cleMoyen(s.helicopter) === 'pas de moyens engages' ||
+  decouper(s.helicopter).some((m) => CLES_REGULATION.has(cleMoyen(m)))
 
 /** Uniquement des moyens extérieurs (SDIS, BT, SAMU routier) — aucun moyen CRS. */
 export const estHorsCRS = (s) => {

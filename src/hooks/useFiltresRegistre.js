@@ -77,7 +77,8 @@ export function filtrerEvenements(evenements, filtres, recherche = '') {
     }
     if (filtres.activite && s.activity !== filtres.activite) return false
     if (filtres.moyen === SANS_MOYEN) {
-      if (!estSansMoyen(s)) return false
+      // Les régulations ont leur propre filtre (même partage que la tuile des Stats).
+      if (!estSansMoyen(s) || estRegulation(s)) return false
     } else if (filtres.moyen === REGULATION) {
       if (!estRegulation(s)) return false
     } else if (filtres.moyen === MOYENS_CRS) {
