@@ -492,13 +492,13 @@ async function listerEvenements(
       `select v.* from Victimes v join Interventions i on i.EventId = v.EventId where i.Section in (${placeholders})${filtre}`,
       args
     ),
-    // Juste les noms de l'effectif CRS engagé saisi dans l'onglet SNOSM (30/11/2026) : la colonne
-    // Équipe du Registre restait vide quand Cim'Alerte n'avait pas d'équipe (Secouristes) alors que
-    // la fiche en montrait une. Le reste de l'effectif (rôle, horaires) reste réservé à la fiche.
+    // Juste les noms et rôles de l'effectif CRS engagé saisi dans l'onglet SNOSM (30/11/2026) : la
+    // colonne Équipe du Registre restait vide quand Cim'Alerte n'avait pas d'équipe (Secouristes)
+    // alors que la fiche en montrait une. Le reste de l'effectif (horaires) reste réservé à la fiche.
     requeteGrist(
       docId,
       apiKey,
-      `select e.EventId, e.Personne from EffectifsEngages e join Interventions i on i.EventId = e.EventId where i.Section in (${placeholders})${filtre} order by e.id`,
+      `select e.EventId, e.Personne, e.Role from EffectifsEngages e join Interventions i on i.EventId = e.EventId where i.Section in (${placeholders})${filtre} order by e.id`,
       args
     ).catch((e) => {
       // Complément d'affichage seulement : en cas d'échec, le Registre se charge quand même (équipe Cim'Alerte seule).
@@ -507,12 +507,29 @@ async function listerEvenements(
     }),
   ])
   const victimes = groupeParEvenement(lignesVictimes as Array<Record<string, unknown> & { EventId: number }>, versVictimeApp)
-  const equipe = groupeParEvenement(lignesEquipe as Array<Record<string, unknown> & { EventId: number }>, (f) => String(f.Personne ?? '').trim())
-  const vide = new Map<number, unknown[]>()
-  return lignes.map((f) => ({
-    ...versEvenementApp(f, victimes, vide),
-    equipe_snosm: (equipe.get(f.EventId as number) ?? []).filter(Boolean),
+  const equipe = groupeParEvenement(lignesEquipe as Array<Record<string, unknown> & { EventId: number }>, (f) => ({
+    personne: String(f.Personne ?? '').trim(),
+    role: String(f.Role ?? '').trim(),
   }))
+  // Registre : seulement ceux allés sur le terrain (30/11/2026, demandé). Le rôle est en principe
+  // COS / Secouriste / Téléphoniste, mais les fonctions portent des noms différents selon les sections
+  // (PERMANENCIER, So RADIO, ASTREINTE COS, Téléphoniste avec ou sans accent…) : on écarte tout ce qui
+  // ressemble à un poste de commandement ou de transmissions, sans tenir compte des accents ni de la
+  // casse ; le reste (Secouriste, vide…) est sur le terrain. Les écartés sont renvoyés à part, pour les
+  // retirer aussi de l'équipe Cim'Alerte s'ils y figurent.
+  const surLeTerrain = (e: { role: string }) =>
+    !/\b(cos|telephoniste|permanencier|radio)\b/.test(
+      e.role.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+    )
+  const vide = new Map<number, unknown[]>()
+  return lignes.map((f) => {
+    const effectif = (equipe.get(f.EventId as number) ?? []).filter((e) => e.personne)
+    return {
+      ...versEvenementApp(f, victimes, vide),
+      equipe_snosm: effectif.filter(surLeTerrain).map((e) => e.personne),
+      equipe_hors_terrain: effectif.filter((e) => !surLeTerrain(e)).map((e) => e.personne),
+    }
+  })
 }
 
 async function ficheEvenement(docId: string, apiKey: string, squadCodes: string[], eventId: number) {

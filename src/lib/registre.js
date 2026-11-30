@@ -39,31 +39,47 @@ export function cleEquipier(equipier) {
 export function nomSeul(equipier) {
   const sansSection = sansUnite(equipier)
   const mots = sansSection.split(' ')
+  const enMajuscules = (mot) => mot && mot === mot.toUpperCase() && mot !== mot.toLowerCase()
+  // Premier groupe de mots en majuscules : en tête (« NOM Prénom »), ou après le prénom pour les
+  // fiches de l'ancien logiciel (« Thierry LEBON » -> « LEBON », 30/11/2026).
+  const debut = mots.findIndex(enMajuscules)
+  if (debut === -1) return sansSection
   const nom = []
-  for (const mot of mots) {
-    if (mot && mot === mot.toUpperCase() && mot !== mot.toLowerCase()) nom.push(mot)
+  for (const mot of mots.slice(debut)) {
+    if (enMajuscules(mot)) nom.push(mot)
     else break
   }
-  return nom.length > 0 ? nom.join(' ') : sansSection
+  return nom.join(' ')
 }
 
 // Grades posés devant le nom dans l'effectif SNOSM (matricules_secouristes, grade_secouristes.sql côté Track'Alerte).
 const GRADE_EN_TETE = /^(?:Cdt|Cne|BM|BC|Gpx stagiaire|Gpx|PA)\s+/
 
 /**
- * Noms de famille de l'équipe pour la colonne « Équipe » du Registre (30/11/2026) : l'équipe
- * Cim'Alerte (`team`) puis l'effectif CRS engagé saisi dans l'onglet SNOSM (`equipe_snosm`, sans le
- * grade), sans doublon — la fiche montrait une équipe quand le Registre affichait « — ».
+ * Noms de famille de l'équipe pour la colonne « Équipe » du Registre (30/11/2026) : seulement ceux
+ * allés sur le terrain — l'équipe Cim'Alerte (`team`) puis l'effectif SNOSM au rôle Secouriste ou
+ * sans rôle (`equipe_snosm`, sans le grade), sans doublon. Un COS ou téléphoniste de l'effectif SNOSM
+ * (`equipe_hors_terrain`), ou le médecin engagé, est retiré même s'il figure dans l'équipe Cim'Alerte
+ * — sauf s'il a aussi une ligne Secouriste. Noms uniformisés : majuscules sans accents.
  */
 export function equipeDe(s) {
-  const noms = new Map()
-  const ajouter = (nom) => {
-    const cle = nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-    if (nom && !noms.has(cle)) noms.set(cle, nom)
+  const nomDe = (e) =>
+    nomSeul(String(e).replace(GRADE_EN_TETE, ''))
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toUpperCase()
+  const terrainSnosm = new Set((s.equipe_snosm ?? []).map(nomDe))
+  // Le médecin engagé n'est pas un secouriste : il a sa propre ligne sur la fiche (snosm_medecin, « NOM Prénom, … »).
+  const medecins = String(s.snosm_medecin ?? '').split(',').map((m) => m.trim()).filter(Boolean)
+  const horsTerrain = new Set(
+    [...(s.equipe_hors_terrain ?? []), ...medecins].map(nomDe).filter((nom) => !terrainSnosm.has(nom))
+  )
+  const noms = new Set()
+  for (const e of [...(s.team ?? []), ...(s.equipe_snosm ?? [])]) {
+    const nom = nomDe(e)
+    if (nom && !horsTerrain.has(nom)) noms.add(nom)
   }
-  for (const e of s.team ?? []) ajouter(nomSeul(e))
-  for (const e of s.equipe_snosm ?? []) ajouter(nomSeul(String(e).replace(GRADE_EN_TETE, '')))
-  return [...noms.values()]
+  return [...noms]
 }
 
 /**

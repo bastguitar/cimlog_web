@@ -629,7 +629,8 @@ export const OPTIONS_ROLE_EFFECTIF = ['COS', 'Secouriste', 'Téléphoniste']
  * Secouriste par défaut (le cas le plus fréquent sur le terrain).
  */
 export function roleSnosmDepuis(roleBrut) {
-  const r = (roleBrut ?? '').toUpperCase()
+  // Sans accents : « Téléphoniste » (Pyrénées) n'était pas reconnu et tombait en Secouriste.
+  const r = (roleBrut ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase()
   if (r.includes('COS')) return 'COS'
   if (r.includes('PERMANENCIER') || r.includes('RADIO') || r.includes('TELEPHONISTE')) return 'Téléphoniste'
   return 'Secouriste'
