@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf'
 import logoCrsUrl from '../assets/logo-crs.png'
 import { departementDeSection, groupeDe } from './sections'
 import { gpsDecimal } from './gps'
-import { remplacerAutre } from './optionsSnosm'
+import { remplacerAutre, OPTIONS_ETAT_MEDICAL } from './optionsSnosm'
 
 /**
  * Génère le « TO » (télégramme officiel, IFSM — Intervention des Formations
@@ -243,6 +243,27 @@ function nombreSi(n) {
   return n > 0 ? String(n) : null
 }
 
+/** Libellé du Bilan de l'opération pour chaque état médical SNOSM (même ordre que la liste du SNOSM). */
+const LIBELLES_BILAN = {
+  'Décédé traumatique': 'Décédé(s) traumatique(s)',
+  'Décédé non traumatique': 'Décédé(s) non traumatique(s)',
+  Blessé: 'Blessé(s)',
+  Disparu: 'Disparu(s)',
+  Malade: 'Malade(s)',
+  Indemne: 'Indemne(s)',
+}
+
+/** Bilan de l'opération (décision utilisateur, 02/12/2026) : un compte par état médical SNOSM des
+ * victimes, seulement ceux à 1 ou plus — [libellé, nombre]. Calculé depuis les victimes du modèle, si
+ * bien que les TO validés avant (JSON figé, ancien bilan Assistés/Blessés/Décédés, sans les malades)
+ * l'affichent aussi. */
+function lignesBilan(victimesModele) {
+  return OPTIONS_ETAT_MEDICAL.map((etat) => [
+    `${LIBELLES_BILAN[etat] || etat} : `,
+    nombreSi((victimesModele || []).filter((v) => v.etatMedical === etat).length),
+  ]).filter(([, n]) => n)
+}
+
 /** Nationalité affichée sur le TO par le pays (« française », pas « France ») — voir le mot de l'utilisateur en tête de fichier. */
 function nationaliteDepuisPays(brut) {
   const nettoye = retirerEmoji(brut)
@@ -343,14 +364,6 @@ export function construireModeleTO(fiche, { sectionNom, formation = false } = {}
     compteRendu: {
       gestesSecourisme: fiche.snosm_gestes_secourisme,
       techniquesEvacuation: fiche.snosm_techniques_evacuation,
-    },
-    bilan: {
-      // Affichés seulement si > 0 (décision utilisateur) — null plutôt que "0" pour que la mise en
-      // page (qui masque déjà tout champ vide) les fasse disparaître sans logique spécifique ici.
-      disparus: fiche.recherche_personne ? '1' : null,
-      assistes: nombreSi(victimes.filter((v) => v.snosm_etat_medical === 'Indemne').length),
-      blesses: nombreSi(victimes.filter((v) => v.snosm_etat_medical === 'Blessé').length),
-      decedes: nombreSi(victimes.filter((v) => (v.snosm_etat_medical || '').startsWith('Décédé')).length),
     },
     victimes: victimes.map((v) => ({
       id: v.id,
@@ -657,12 +670,9 @@ export async function genererPdfDepuisModele(modele) {
 
   // ---- 7. Bilan -----------------------------------------------------------
   page.titreSection(7, "BILAN DE L'OPÉRATION")
-  page.champsDoubles([
-    ['Disparu(s) : ', modele.bilan.disparus],
-    ['Assisté(s) : ', modele.bilan.assistes],
-    ['Blessé(s) : ', modele.bilan.blesses],
-    ['Décédé(s) : ', modele.bilan.decedes],
-  ])
+  // Trois par ligne au plus : « Décédé(s) non traumatique(s) » ne tiendrait pas à six côte à côte.
+  const bilan = lignesBilan(modele.victimes)
+  for (let i = 0; i < bilan.length; i += 3) page.champsDoubles(bilan.slice(i, i + 3))
   page.espaceur()
 
   // ---- 8. Identité des personnes secourues -------------------------------
