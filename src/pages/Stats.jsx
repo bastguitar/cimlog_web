@@ -130,10 +130,10 @@ function activitesParMois(liste) {
 
 const MOIS_LONGS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
 
-/** Colonnes en gras (demandes / effectuées) et séparateur avant le bloc des états médicaux. */
-const classeColonneBilan = (bilan, i) =>
+/** Lignes en gras (demandes / effectuées) et séparateur avant le bloc des états médicaux. */
+const classeLigneBilan = (bilan, i) =>
   [
-    bilan[i].principale ? 'colonne-principale-bilan-stats' : '',
+    bilan[i].principale ? 'ligne-principale-bilan-stats' : '',
     bilan[i].victime && !bilan[i - 1]?.victime ? 'premiere-victime-bilan-stats' : '',
   ].join(' ')
 
@@ -348,7 +348,7 @@ export default function Stats({ poste, fSections }) {
   }, [evenementsVisibles])
 
   return (
-    <section className="page page-mc">
+    <section className="page page-mc page-stats">
       <div className="barre-mc">
         <div className="bascule-vue-departement" role="group" aria-label="Statistiques affichées">
           {MODES.map((m) => (
@@ -544,49 +544,39 @@ export default function Stats({ poste, fSections }) {
 
             <CarteGraphique titre={`Bilan mensuel ${libellePeriode}`} sousTitre="État médical : victimes des interventions effectuées">
               <div className="defilement-bilan-stats">
-                <table className="tableau-bilan-stats">
-                  {/* Mois en lignes, items en colonnes (retour utilisateur 22/11/2026), total de l'année en bas. */}
+                <table className="tableau-bilan-stats tableau-activites-stats">
+                  {/* Mois en colonnes, comme le tableau par activité (retour utilisateur 02/12/2026), total à droite. */}
                   <colgroup>
-                    <col className="colonne-mois-bilan-stats" />
-                    {bilan.map((l) => (
-                      <col key={l.label} />
+                    <col className="colonne-activite-stats" />
+                    {moisPeriode.map((m) => (
+                      <col key={m} />
                     ))}
+                    <col />
                   </colgroup>
                   <thead>
                     <tr>
                       <th />
-                      {bilan.map((l, i) => (
-                        <th key={l.label} className={classeColonneBilan(bilan, i)}>
-                          {l.label}
-                        </th>
+                      {moisPeriode.map((m) => (
+                        <th key={m}>{MOIS[m]}</th>
                       ))}
+                      <th className="colonne-principale-bilan-stats">Total</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {MOIS_LONGS.map((mois, m) => (
-                      <tr key={mois}>
-                        <th scope="row">{mois}</th>
-                        {bilan.map((l, i) => (
-                          <td
-                            key={l.label}
-                            className={[classeColonneBilan(bilan, i), l.valeurs[m] === 0 ? 'zero-bilan-stats' : ''].join(' ')}
-                          >
+                    {bilan.map((l, i) => (
+                      <tr key={l.label} className={classeLigneBilan(bilan, i)}>
+                        <th scope="row" title={l.label}>
+                          {l.label}
+                        </th>
+                        {moisPeriode.map((m) => (
+                          <td key={m} className={l.valeurs[m] === 0 ? 'zero-bilan-stats' : ''}>
                             {l.valeurs[m]}
                           </td>
                         ))}
+                        <td className="colonne-principale-bilan-stats">{l.total}</td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot>
-                    <tr className="total-bilan-stats">
-                      <th scope="row">Total</th>
-                      {bilan.map((l, i) => (
-                        <td key={l.label} className={classeColonneBilan(bilan, i)}>
-                          {l.total}
-                        </td>
-                      ))}
-                    </tr>
-                  </tfoot>
                 </table>
               </div>
             </CarteGraphique>

@@ -3449,6 +3449,12 @@ main > * {
 
 /* ---- Stats ---- */
 
+/* Les Stats défilent avec la fenêtre : sans hauteur fixe (celle de .page-mc), le contenu débordait
+   du cadre et la barre de menu du haut, collée dans ce cadre, sortait de l'écran (02/12/2026). */
+.page-mc.page-stats {
+  height: auto;
+}
+
 .corps-stats {
   display: flex;
   flex-direction: column;
@@ -3629,9 +3635,18 @@ main > * {
   color: var(--text-h);
 }
 
-/* Séparateur vertical avant le bloc des états médicaux. */
-.tableau-bilan-stats .premiere-victime-bilan-stats {
-  border-left: 2px solid var(--border);
+/* Bilan mensuel, mois en colonnes (02/12/2026) : lignes demandes / effectuées teintées et en gras,
+   trait de séparation au-dessus du bloc des états médicaux. */
+.tableau-bilan-stats tr.ligne-principale-bilan-stats th,
+.tableau-bilan-stats tr.ligne-principale-bilan-stats td {
+  background: color-mix(in srgb, var(--bg-alt) 55%, transparent);
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.tableau-bilan-stats tr.premiere-victime-bilan-stats th,
+.tableau-bilan-stats tr.premiere-victime-bilan-stats td {
+  border-top: 2px solid var(--border);
 }
 
 .tableau-bilan-stats .zero-bilan-stats {
