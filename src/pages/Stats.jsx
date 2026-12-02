@@ -4,6 +4,7 @@ import { cleMoyen, estHorsCRS, estRegulation, estSansMoyen as sansAucunMoyen, mo
 import { OPTIONS_ETAT_MEDICAL } from '../lib/optionsSnosm'
 import { exporterBilanPdf } from '../lib/exportRegistrePdf'
 import { estMedicalise } from '../lib/champsRegistre'
+import FichePrefecture from '../components/FichePrefecture'
 
 const MOIS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc']
 const JOUR_MS = 24 * 60 * 60 * 1000
@@ -288,6 +289,9 @@ export default function Stats({ poste, fSections }) {
   }, [moyensRegulations])
 
   const [exportEnCours, setExportEnCours] = useState(false)
+  // Fiche A mensuelle pour la préfecture (02/12/2026), voir components/FichePrefecture.jsx.
+  const [fichePrefOuverte, setFichePrefOuverte] = useState(false)
+  const fermerFichePref = useCallback(() => setFichePrefOuverte(false), [])
   // Bouton Exporter PDF : menu des deux tableaux exportables (bilan médical / par activité).
   const [menuExportOuvert, setMenuExportOuvert] = useState(false)
   const refMenuExport = useRef(null)
@@ -411,6 +415,9 @@ export default function Stats({ poste, fSections }) {
             {total} {enRegulations ? 'régulation' : 'intervention'}
             {total > 1 ? 's' : ''}
           </span>
+          <button type="button" className="bouton-effectifs" onClick={() => setFichePrefOuverte(true)}>
+            Fiche préfecture
+          </button>
           <div className="menu-sections" ref={refMenuExport}>
             <button
               type="button"
@@ -679,6 +686,7 @@ export default function Stats({ poste, fSections }) {
           <p className="aide">Aucune {enRegulations ? 'régulation' : 'intervention'} sur cette période.</p>
         )}
       </div>
+      {fichePrefOuverte && <FichePrefecture fSections={fSections} onFermer={fermerFichePref} />}
     </section>
   )
 }
