@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listerPeriode } from '../lib/registre'
-import { calculerFichePrefecture, COLONNES, INDEX_RECHERCHE_AVALANCHE, nomDepartement } from '../lib/fichePrefecture'
+import { calculerFicheDeces, calculerFichePrefecture, COLONNES, INDEX_RECHERCHE_AVALANCHE, nomDepartement } from '../lib/fichePrefecture'
 import {
   ENTETE,
   PIED_FICHE,
   SOUS_TITRE_FICHE,
   TITRE_FICHE,
+  exporterFicheDecesPdf,
   exporterFichePrefectureExcel,
   exporterFichePrefecturePdf,
 } from '../lib/exportFichePrefecture'
@@ -71,6 +72,8 @@ export default function FichePrefecture({ fSections, onFermer }) {
   }, [onFermer])
 
   const fiche = useMemo(() => (evenements ? calculerFichePrefecture(evenements) : null), [evenements])
+  // Fiche décès SNOSM, à joindre seulement s'il y a eu des décès dans le mois.
+  const deces = useMemo(() => (evenements ? calculerFicheDeces(evenements) : []), [evenements])
 
   function changerUnite(valeur) {
     setUnite(valeur)
@@ -85,9 +88,10 @@ export default function FichePrefecture({ fSections, onFermer }) {
     try {
       const options = { departement, unite, moisAnnee }
       if (format === 'pdf') exporterFichePrefecturePdf(fiche, options)
+      else if (format === 'deces') exporterFicheDecesPdf(deces, options)
       else await exporterFichePrefectureExcel(fiche, options)
     } catch (e) {
-      setErreur(`Export ${format === 'pdf' ? 'PDF' : 'Excel'} : ${e.message}`)
+      setErreur(`Export ${format === 'excel' ? 'Excel' : 'PDF'} : ${e.message}`)
     }
   }
 
@@ -115,6 +119,16 @@ export default function FichePrefecture({ fSections, onFermer }) {
             <button type="button" className="bouton-effectifs" disabled={!fiche} onClick={() => exporter('excel')}>
               Excel
             </button>
+            {deces.length > 0 && (
+              <button
+                type="button"
+                className="bouton-effectifs"
+                title="Fiche complémentaire SNOSM « Décès au cours d'accidents en montagne », à joindre"
+                onClick={() => exporter('deces')}
+              >
+                Fiche décès ({deces.filter((l) => l.ordre).length})
+              </button>
+            )}
             <button type="button" className="fermer-modale" onClick={onFermer} aria-label="Fermer">
               ×
             </button>

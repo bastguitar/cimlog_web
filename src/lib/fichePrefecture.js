@@ -290,3 +290,106 @@ const NOMS_DEPARTEMENTS = {
   '74': 'HAUTE SAVOIE',
 }
 export const nomDepartement = (code) => NOMS_DEPARTEMENTS[code] ?? code ?? ''
+
+/**
+ * Fiche d'information complémentaire de la fiche B du SNOSM, « Décès au cours d'accidents en
+ * montagne » (demandée le 02/12/2026) : à joindre quand il y a eu des décès dans le mois. Mêmes
+ * personnes que les colonnes « Décédés » de la fiche A (secours comptés dans le tableau, identité
+ * renseignée), pour que les deux documents concordent. Un n° d'ordre par secours (plusieurs
+ * victimes = plusieurs lignes sous le même numéro, comme l'exemple du formulaire).
+ */
+export const ACTIVITES_DECES = [
+  'Alpinisme', 'Descente de canyon', 'Deltaplane', 'Escalade', 'Parapente', 'Rando à pied',
+  'Rando à raquettes', 'Rando à skis', 'Spéléologie', 'VTT', 'Via ferrata', 'Autre',
+]
+export const CIRCONSTANCES_DECES = [
+  'Avalanche', 'Chute de pierre', 'Chute de sérac', 'Foudre', 'Rupture de matériel', 'Décollage ou atterrissage',
+  'Vol', 'Condition physique insuffisante', 'Dévissage', 'Équipement du sujet inadapté', "Erreur d'itinéraire",
+  'Erreur technique', 'Glissade ou chute', 'Noyade', 'Chute en crevasse', 'Tempête', 'Asphyxie hors avalanche', 'Autre',
+]
+
+const CODE_ACTIVITE_PAR_LIGNE = {
+  'ALPINISME': 1,
+  'CASCADE DE GLACE': 1,
+  'CANYONISME': 2,
+  'ESCALADE': 4,
+  'PARAPENTE': 5,
+  'RANDONNEE A PIED': 6,
+  'RANDONNEE EN RAQUETTES': 7,
+  'RANDONNEE A SKIS': 8,
+  'SPELEOLOGIE': 9,
+  'VTT': 10,
+  'VIA FERRATA': 11,
+  'AUTRES': 12,
+}
+function codeActivite(s, cleLigne) {
+  if (cleLigne === 'PARAPENTE' && /delta/.test(normaliser(s.activity))) return 3
+  return CODE_ACTIVITE_PAR_LIGNE[cleLigne] ?? 12
+}
+
+/** Circonstance SNOSM de la victime -> code 1 à 18 du formulaire (début du libellé, sans accents). */
+const CODES_CIRCONSTANCE = [
+  [/^(domaine skiable )?avalanche/, 1],
+  [/^chute de pierre/, 2],
+  [/^chute de serac/, 3],
+  [/^foudre/, 4],
+  [/^rupture de materiel/, 5],
+  [/^decollage ou att?err?iss?age/, 6],
+  [/^vol\b/, 7],
+  [/^condition physique/, 8],
+  [/^devissage/, 9],
+  [/^equipement du sujet/, 10],
+  [/^erreur d itineraire/, 11],
+  [/^erreur technique/, 12],
+  [/^glissade ou chute/, 13],
+  [/^noyade/, 14],
+  [/^chute en crevasse/, 15],
+  [/^tempete/, 16],
+  [/^asphyxie hors/, 17],
+]
+function codeCirconstance(v) {
+  const texte = String(v.snosm_circonstances_liste || v.circonstances || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+  if (!texte) return null
+  for (const [motif, code] of CODES_CIRCONSTANCE) if (motif.test(texte)) return code
+  return 18
+}
+
+const estDecede = (v) => v.snosm_etat_medical === 'Décédé traumatique' || v.snosm_etat_medical === 'Décédé non traumatique'
+
+/** Lignes de la fiche décès du mois (vide = pas de décès, pas de fiche à joindre). */
+export function calculerFicheDeces(evenements) {
+  const lignes = []
+  let ordre = 0
+  const tries = [...evenements].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+  for (const s of tries) {
+    if (!estEffectuee(s)) continue
+    const cleLigne = ligneDeActivite(s.activity)
+    if (!cleLigne || cleLigne === 'SATER') continue
+    const decedes = (s.victimes ?? []).filter((v) => identiteRenseignee(v) && estDecede(v))
+    if (!decedes.length) continue
+    ordre++
+    decedes.forEach((v, i) => {
+      const nat = normaliser(v.nationalite)
+      const sexe = sexeDepuis(v.sexe)
+      lignes.push({
+        ordre: i === 0 ? ordre : null,
+        date: s.created_at,
+        commune: String(s.com ?? '').replace(/\s*-\s*\d{5}\s*$/, ''),
+        lieu: s.lieu ?? '',
+        activite: codeActivite(s, cleLigne),
+        circonstance: codeCirconstance(v),
+        age: ageA(v, s.created_at),
+        sexe: sexe === 'Homme' ? 'M' : sexe === 'Femme' ? 'F' : '',
+        nationalite: nat ? (nat.startsWith('fran') || nat === 'fr' ? 'F' : 'E') : '',
+        traumatique: v.snosm_etat_medical === 'Décédé traumatique',
+        secours: s.local_id ?? s.id,
+      })
+    })
+  }
+  return lignes
+}

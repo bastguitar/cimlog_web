@@ -5,7 +5,7 @@
  */
 import { jsPDF } from 'jspdf'
 import { autoTable } from 'jspdf-autotable'
-import { COLONNES, INDEX_RECHERCHE_AVALANCHE } from './fichePrefecture'
+import { ACTIVITES_DECES, CIRCONSTANCES_DECES, COLONNES, INDEX_RECHERCHE_AVALANCHE } from './fichePrefecture'
 import { enregistrerPdf } from './exportRegistrePdf'
 
 const NOIR = [23, 23, 28]
@@ -155,6 +155,83 @@ export function exporterFichePrefecturePdf(fiche, { departement, unite, moisAnne
   doc.text(PIED_FICHE, MARGE, doc.lastAutoTable.finalY + 5)
 
   enregistrerPdf(doc, `Fiche prefecture ${unite ?? ''} ${moisAnnee}`)
+}
+
+/**
+ * Fiche décès (complément de la fiche B du SNOSM) en PDF A4 paysage, à joindre à la fiche A quand
+ * il y a eu des décès dans le mois. Même mise en page que le formulaire papier, sans l'exemple.
+ */
+export function exporterFicheDecesPdf(lignes, { unite, moisAnnee }) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  const largeur = doc.internal.pageSize.getWidth()
+  const [mois, annee] = moisAnnee.toUpperCase().split(' ')
+  doc.setTextColor(...NOIR)
+  doc.setFont('times', 'bold')
+  doc.setFontSize(12)
+  doc.text("Fiche d'information complémentaire de la fiche B du Système National d'Observation de la Sécurité en Montagne", largeur / 2, 14, { align: 'center' })
+  doc.setFontSize(13)
+  doc.text("DÉCÈS AU COURS D'ACCIDENTS EN MONTAGNE", largeur / 2, 23, { align: 'center' })
+  doc.setFont('times', 'italic')
+  doc.setFontSize(11)
+  doc.text(`MOIS DE : ${mois ?? ''}`, largeur / 2 - 50, 31)
+  doc.text(`ANNÉE : ${annee ?? ''}`, largeur / 2 + 30, 31)
+
+  const styles = { font: 'times', fontSize: 10, halign: 'center', valign: 'middle', textColor: NOIR, lineColor: NOIR, lineWidth: 0.25, cellPadding: 1.2 }
+  const date = (iso) => {
+    const d = new Date(iso)
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })
+  }
+  const corps = lignes.map((l) => [
+    l.ordre ?? '', date(l.date), l.commune, l.lieu, l.activite ?? '', l.circonstance ?? '', l.age ?? '', l.sexe, l.nationalite,
+    l.traumatique ? 'X' : '', l.traumatique ? '' : 'X',
+  ])
+  // Quelques lignes vides en plus, comme sur le formulaire (pour compléter à la main au besoin).
+  while (corps.length < 6) corps.push(Array(11).fill(''))
+  autoTable(doc, {
+    startY: 36,
+    margin: { left: MARGE, right: MARGE },
+    head: [['N° ordre', 'Date', 'Commune', "Lieu de l'accident", 'Activité', 'Circonstances', 'Âge', 'Sexe', 'Nationalité', 'Décédé traumatique', 'Décédé non traumatique']],
+    body: corps,
+    theme: 'grid',
+    styles,
+    headStyles: { fillColor: 255, textColor: NOIR, fontStyle: 'normal' },
+    bodyStyles: { minCellHeight: 8 },
+    columnStyles: { 0: { cellWidth: 15 }, 1: { cellWidth: 20 }, 2: { cellWidth: 35, halign: 'left' }, 3: { cellWidth: 52, halign: 'left' }, 4: { cellWidth: 17 }, 5: { cellWidth: 24 }, 6: { cellWidth: 13 }, 7: { cellWidth: 13 }, 8: { cellWidth: 21 } },
+  })
+
+  let y = doc.lastAutoTable.finalY + 5
+  doc.setFont('times', 'normal')
+  doc.setFontSize(9)
+  doc.text("Le N° d'ordre correspond à un évènement prenant en compte une ou plusieurs victimes.", MARGE, y)
+  doc.text('Nationalité : F (Français), E (Étrangers).', MARGE, y + 4.5)
+  y += 9
+
+  // Légendes : types d'activité (2 colonnes) et circonstances (2 colonnes), côte à côte.
+  const legende = (titre, items, x, w) => {
+    const moitie = Math.ceil(items.length / 2)
+    const body = Array.from({ length: moitie }, (_, i) => [i + 1, items[i], i + moitie + 1 <= items.length ? i + moitie + 1 : '', items[i + moitie] ?? ''])
+    autoTable(doc, {
+      startY: y,
+      margin: { left: x },
+      tableWidth: w,
+      head: [[{ content: titre, colSpan: 4 }]],
+      body,
+      theme: 'grid',
+      styles: { ...styles, fontSize: 9, cellPadding: 0.8 },
+      headStyles: { fillColor: 255, textColor: NOIR, fontStyle: 'bold' },
+      columnStyles: { 0: { cellWidth: 9, fontStyle: 'bold' }, 1: { halign: 'left' }, 2: { cellWidth: 9, fontStyle: 'bold' }, 3: { halign: 'left' } },
+    })
+    return doc.lastAutoTable.finalY
+  }
+  const bas = Math.max(
+    legende("Types d'activité", ACTIVITES_DECES, MARGE, 110),
+    legende('Circonstances', CIRCONSTANCES_DECES, MARGE + 125, largeur - 2 * MARGE - 125)
+  )
+  doc.setFont('times', 'bold')
+  doc.setFontSize(9)
+  doc.text('Adresser à : SNOSM – ENSA – BP 24   74401 CHAMONIX Cedex     E-mail : snosm@ensa.jeunesse-sports.fr', MARGE, bas + 6)
+
+  enregistrerPdf(doc, `Fiche deces ${unite ?? ''} ${moisAnnee}`)
 }
 
 /** Lettre de colonne Excel (1 -> A). */
