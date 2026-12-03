@@ -375,12 +375,20 @@ export function construireModeleTO(fiche, { sectionNom, formation = false } = {}
       nationalite: nationaliteDepuisPays(v.nationalite),
       telephone: v.telephone,
       // Lieu de naissance / Profession (onglet Impliqué) — ajoutés au TO le 21/11/2026 (décision utilisateur).
-      lieuNaissance: v.snosm_lieu_naissance || null,
-      profession: v.snosm_profession || null,
+      // Repli sur ce que Track'Alerte a transmis (*_cim_alerte) tant que l'onglet Impliqué n'a pas été
+      // enregistré : ces valeurs n'y sont qu'un préremplissage (brouillonUneVictimeDepuis, FicheSnosm.jsx),
+      // et le TO du Registre ou de la DJ Track'Alerte, construit depuis la fiche enregistrée, les perdait
+      // (Grenoble n°817, 03/12/2026 : tout est apparu après un simple « Enregistrer »).
+      lieuNaissance: v.snosm_lieu_naissance || v.lieu_naissance_cim_alerte || null,
+      profession: v.snosm_profession || v.profession_cim_alerte || null,
       // Adresse de l'impliqué (Demeurant, Code postal, Commune, Pays — onglet Impliqué), absente du TO
       // jusqu'au 21/11/2026 (remonté par Albertville). Ex. « 12 rue des Alpes, 73200 Albertville, France ».
       adresse:
-        [v.snosm_demeurant, [v.snosm_code_postal, v.snosm_commune].filter(Boolean).join(' '), v.snosm_pays]
+        [
+          v.snosm_demeurant || v.adresse_cim_alerte,
+          [v.snosm_code_postal || v.code_postal_cim_alerte, v.snosm_commune || v.commune_cim_alerte].filter(Boolean).join(' '),
+          v.snosm_pays,
+        ]
           .map((p) => (p ?? '').trim())
           .filter(Boolean)
           .join(', ') || null,
@@ -395,7 +403,8 @@ export function construireModeleTO(fiche, { sectionNom, formation = false } = {}
         ]
           .filter(Boolean)
           .join(' — ') || null,
-      destination: v.snosm_destination,
+      // Même repli que l'adresse ci-dessus : destination transmise par Track'Alerte tant que non enregistrée.
+      destination: v.snosm_destination || v.destination_cim_alerte || null,
       // Heure de dépose (Heure fin de prise en charge, onglet Impliqué — préremplie depuis la dépose
       // Cim'Alerte), affichée à côté de la destination (décision utilisateur, 21/11/2026).
       heureDepose: formatDateHeureFinService(v.snosm_fin_prise_en_charge_le || v.depose_le),
