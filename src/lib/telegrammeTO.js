@@ -2,7 +2,17 @@ import { jsPDF } from 'jspdf'
 import logoCrsUrl from '../assets/logo-crs.png'
 import { departementDeSection, groupeDe } from './sections'
 import { gpsDecimal } from './gps'
-import { remplacerAutre, OPTIONS_ETAT_MEDICAL } from './optionsSnosm'
+import {
+  remplacerAutre,
+  OPTIONS_ETAT_MEDICAL,
+  snosmOrigineDepuis,
+  snosmTypeOperationDepuis,
+  ppsmDepuisHelicoptere,
+  ppsmDepuisSquadCode,
+  autoritesAviseesDefaut,
+  snosmStatutDepuis,
+  sexeDepuis,
+} from './optionsSnosm'
 
 /**
  * Génère le « TO » (télégramme officiel, IFSM — Intervention des Formations
@@ -280,7 +290,61 @@ function nationaliteDepuisPays(brut) {
  * maintenant du vrai formulaire SNOSM (voir FicheSnosm.jsx) plutôt que d'un
  * champ vide comme dans la première version de ce générateur.
  */
-export function construireModeleTO(fiche, { sectionNom, formation = false } = {}) {
+/**
+ * Fiche complétée des préremplissages de la fiche SNOSM (brouillonFicheDepuis et
+ * brouillonUneVictimeDepuis, FicheSnosm.jsx), seulement pour les cases restées vides. Ce que
+ * Track'Alerte transmet n'est qu'un préremplissage de la fiche : tant qu'elle n'a pas été
+ * enregistrée, les champs SNOSM sont vides dans Grist, et un TO construit depuis Grist (bouton
+ * « Créer le TO » du Registre, TO joint à la DJ de Track'Alerte) les perdait — Grenoble n°817,
+ * 03/12/2026 : adresse et lieu de naissance absents, apparus après un simple « Enregistrer ».
+ * Mêmes règles que la fiche, pour que les deux TO soient identiques. Seule différence : l'hélicoptère
+ * Track'Alerte est repris tel quel (la fiche ne le reprend que s'il figure au référentiel, chargé à
+ * part et absent ici).
+ */
+function avecPreremplissages(fiche) {
+  const f = { ...fiche }
+  if (!f.snosm_origine_alerte && f.alert_origin) {
+    const origine = snosmOrigineDepuis(f.alert_origin)
+    if (origine) {
+      f.snosm_origine_alerte = origine
+      if (origine === 'AUTRE' && !f.snosm_origine_alerte_autre) f.snosm_origine_alerte_autre = f.alert_origin
+    }
+  }
+  if (!f.snosm_alerte_le) f.snosm_alerte_le = f.created_at || f.alert_at || null
+  if (!f.snosm_depart_le) f.snosm_depart_le = f.depart_le || null
+  if (!f.snosm_arrivee_lieux_le) f.snosm_arrivee_lieux_le = f.arrivee_le || f.depart_le || f.created_at || null
+  if (!f.snosm_fin_operation_le) f.snosm_fin_operation_le = f.fin_le || null
+  if (!f.snosm_type_operation_moyens) f.snosm_type_operation_moyens = snosmTypeOperationDepuis(f.type_intervention)
+  if (!f.snosm_helicopteres) f.snosm_helicopteres = f.helicopter || null
+  if (!f.snosm_ppsm) {
+    const premierHelico = (f.snosm_helicopteres ?? '').split(',')[0].trim()
+    f.snosm_ppsm = ppsmDepuisHelicoptere(premierHelico) ?? ppsmDepuisSquadCode(f.squad_code)
+  }
+  if (!f.snosm_medicalisation && f.is_med != null)
+    f.snosm_medicalisation = f.is_med === true || f.is_med === 'true' || f.is_med === 1 ? 'Oui' : 'Non'
+  if (!f.snosm_autorites_avisees) {
+    const defaut = autoritesAviseesDefaut(f.squad_code, f.county)
+    if (defaut.length) f.snosm_autorites_avisees = defaut.join(', ')
+  }
+  f.victimes = (fiche.victimes ?? []).map((victime) => {
+    const v = { ...victime }
+    if (!v.snosm_statut) v.snosm_statut = snosmStatutDepuis(v.statut_personne)
+    if (!v.snosm_destination) v.snosm_destination = v.destination_cim_alerte || null
+    if (!v.snosm_fin_prise_en_charge_le) v.snosm_fin_prise_en_charge_le = v.depose_le || null
+    if (!v.snosm_demeurant) v.snosm_demeurant = v.adresse_cim_alerte || null
+    if (!v.snosm_code_postal) v.snosm_code_postal = v.code_postal_cim_alerte || null
+    if (!v.snosm_lieu_naissance) v.snosm_lieu_naissance = v.lieu_naissance_cim_alerte || null
+    if (!v.snosm_commune) v.snosm_commune = v.commune_cim_alerte || null
+    if (!v.snosm_profession) v.snosm_profession = v.profession_cim_alerte || null
+    if (!v.snosm_pays) v.snosm_pays = 'France'
+    if (v.sexe) v.sexe = sexeDepuis(v.sexe) ?? v.sexe
+    return v
+  })
+  return f
+}
+
+export function construireModeleTO(ficheBrute, { sectionNom, formation = false } = {}) {
+  const fiche = avecPreremplissages(ficheBrute)
   const groupe = groupeDe(fiche.squad_code)
   const region = REGION_PAR_GROUPE[groupe] ?? null
   const zone = region ? (ZONE_PAR_REGION[region] ?? null) : null
@@ -375,20 +439,12 @@ export function construireModeleTO(fiche, { sectionNom, formation = false } = {}
       nationalite: nationaliteDepuisPays(v.nationalite),
       telephone: v.telephone,
       // Lieu de naissance / Profession (onglet Impliqué) — ajoutés au TO le 21/11/2026 (décision utilisateur).
-      // Repli sur ce que Track'Alerte a transmis (*_cim_alerte) tant que l'onglet Impliqué n'a pas été
-      // enregistré : ces valeurs n'y sont qu'un préremplissage (brouillonUneVictimeDepuis, FicheSnosm.jsx),
-      // et le TO du Registre ou de la DJ Track'Alerte, construit depuis la fiche enregistrée, les perdait
-      // (Grenoble n°817, 03/12/2026 : tout est apparu après un simple « Enregistrer »).
-      lieuNaissance: v.snosm_lieu_naissance || v.lieu_naissance_cim_alerte || null,
-      profession: v.snosm_profession || v.profession_cim_alerte || null,
+      lieuNaissance: v.snosm_lieu_naissance || null,
+      profession: v.snosm_profession || null,
       // Adresse de l'impliqué (Demeurant, Code postal, Commune, Pays — onglet Impliqué), absente du TO
       // jusqu'au 21/11/2026 (remonté par Albertville). Ex. « 12 rue des Alpes, 73200 Albertville, France ».
       adresse:
-        [
-          v.snosm_demeurant || v.adresse_cim_alerte,
-          [v.snosm_code_postal || v.code_postal_cim_alerte, v.snosm_commune || v.commune_cim_alerte].filter(Boolean).join(' '),
-          v.snosm_pays,
-        ]
+        [v.snosm_demeurant, [v.snosm_code_postal, v.snosm_commune].filter(Boolean).join(' '), v.snosm_pays]
           .map((p) => (p ?? '').trim())
           .filter(Boolean)
           .join(', ') || null,
@@ -403,8 +459,7 @@ export function construireModeleTO(fiche, { sectionNom, formation = false } = {}
         ]
           .filter(Boolean)
           .join(' — ') || null,
-      // Même repli que l'adresse ci-dessus : destination transmise par Track'Alerte tant que non enregistrée.
-      destination: v.snosm_destination || v.destination_cim_alerte || null,
+      destination: v.snosm_destination,
       // Heure de dépose (Heure fin de prise en charge, onglet Impliqué — préremplie depuis la dépose
       // Cim'Alerte), affichée à côté de la destination (décision utilisateur, 21/11/2026).
       heureDepose: formatDateHeureFinService(v.snosm_fin_prise_en_charge_le || v.depose_le),
