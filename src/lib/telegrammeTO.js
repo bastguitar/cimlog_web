@@ -84,6 +84,30 @@ function chargerImage(url) {
   })
 }
 
+/*
+ * Poids du TO (signalé par Albertville le 06/12/2026 : ~8 000 Ko, trop lourd
+ * pour le Rescom, qui l'envoie alors en lien que la préfecture n'arrive pas à
+ * ouvrir). Cause : le logo (1227 × 1710 px, RGBA) était intégré tel quel et
+ * sans compression, soit ~8,4 Mo de pixels bruts pour 16 × 21 mm à l'écran.
+ * Il est maintenant réduit à HAUTEUR_LOGO_PX (≈ 360 dpi à sa taille
+ * d'affichage, toujours net à l'impression), intégré une seule fois (alias
+ * ALIAS_LOGO, réutilisé par l'en-tête des pages suivantes) et compressé
+ * (COMPRESSION_LOGO), le reste du PDF aussi (`compress: true`).
+ */
+const HAUTEUR_LOGO_PX = 300
+const ALIAS_LOGO = 'logo-crs'
+const COMPRESSION_LOGO = 'FAST'
+
+function reduireImage(img) {
+  const hauteur = Math.min(HAUTEUR_LOGO_PX, img.naturalHeight)
+  const largeur = Math.round((img.naturalWidth * hauteur) / img.naturalHeight)
+  const toile = document.createElement('canvas')
+  toile.width = largeur
+  toile.height = hauteur
+  toile.getContext('2d').drawImage(img, 0, 0, largeur, hauteur)
+  return toile
+}
+
 const formatDateHeureTO = (iso) => {
   if (!iso) return null
   const d = new Date(iso)
@@ -508,7 +532,7 @@ class MisePage {
   }
 
   enTeteCourant() {
-    if (this.logo) this.doc.addImage(this.logo, 'PNG', this.largeur - MARGE - 12, 9, 12, 15)
+    if (this.logo) this.doc.addImage(this.logo, 'PNG', this.largeur - MARGE - 12, 9, 12, 15, ALIAS_LOGO, COMPRESSION_LOGO)
     this.doc.setFont(undefined, 'bold')
     this.doc.setFontSize(8)
     this.doc.setTextColor(...GRIS)
@@ -611,8 +635,8 @@ class MisePage {
 
 /** Construit le PDF à partir d'un modèle (édité ou non par l'utilisateur) — fonction pure, ne télécharge rien. */
 export async function genererPdfDepuisModele(modele) {
-  const doc = new jsPDF()
-  const logo = await chargerImage(logoCrsUrl).catch(() => null)
+  const doc = new jsPDF({ compress: true })
+  const logo = await chargerImage(logoCrsUrl).then(reduireImage).catch(() => null)
   const page = new MisePage(
     doc,
     logo,
@@ -622,7 +646,7 @@ export async function genererPdfDepuisModele(modele) {
   // ---- En-tête ------------------------------------------------------------
   // Mise en page dense (voir commentaire en tête de fichier) : logo et police réduits, DE/À et
   // Pour information/N° de texte groupés par 2 au lieu de 4 lignes séparées.
-  if (logo) doc.addImage(logo, 'PNG', page.largeur - MARGE - 16, 8, 16, 21)
+  if (logo) doc.addImage(logo, 'PNG', page.largeur - MARGE - 16, 8, 16, 21, ALIAS_LOGO, COMPRESSION_LOGO)
   doc.setFont(undefined, 'bold')
   doc.setFontSize(11)
   doc.setTextColor(...NOIR)
