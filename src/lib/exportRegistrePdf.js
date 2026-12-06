@@ -41,6 +41,25 @@ function chargerImage(url) {
   })
 }
 
+/*
+ * Poids des PDF (06/12/2026, même cause que le TO signalé par Albertville,
+ * voir telegrammeTO.js) : le logo (1227 × 1710 px, RGBA) était intégré tel
+ * quel et sans compression, ~8,4 Mo pour 16 mm de haut — d'où des registres
+ * et bilans de 8 à 9 Mo. Réduit à HAUTEUR_LOGO_PX (≈ 450 dpi à 16 mm), puis
+ * compressé, le reste du PDF aussi (`compress: true`).
+ */
+const HAUTEUR_LOGO_PX = 300
+
+function reduireImage(img) {
+  const hauteur = Math.min(HAUTEUR_LOGO_PX, img.naturalHeight)
+  const largeur = Math.round((img.naturalWidth * hauteur) / img.naturalHeight)
+  const toile = document.createElement('canvas')
+  toile.width = largeur
+  toile.height = hauteur
+  toile.getContext('2d').drawImage(img, 0, 0, largeur, hauteur)
+  return toile
+}
+
 const t = (v) => texteImprimable(v) ?? '—'
 const dateCourte = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })
 
@@ -54,7 +73,7 @@ const dateCourte = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-
  * @param options.filtresAutres d'autres filtres que le mois sont actifs (signalé sous le titre)
  */
 export async function exporterRegistrePdf(evenements, { annee, mois, section, avecUnite, nomUnite, filtresAutres }) {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true })
 
   const periode = mois !== '' && mois != null ? `${NOMS_MOIS[Number(mois)]} ${annee}` : `Année ${annee}`
   const secours = [...evenements].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
@@ -149,10 +168,10 @@ export async function dessinerEnteteCrs(doc, { titre, sousTitre, note, droite })
   const largeurPage = doc.internal.pageSize.getWidth()
   let xTitre = MARGE
   try {
-    const logo = await chargerImage(logoCrsUrl)
+    const logo = reduireImage(await chargerImage(logoCrsUrl))
     const h = 16
     const l = (logo.width / logo.height) * h
-    doc.addImage(logo, 'PNG', MARGE, 8, l, h)
+    doc.addImage(logo, 'PNG', MARGE, 8, l, h, 'logo-crs', 'FAST')
     xTitre = MARGE + l + 5
   } catch {
     // Logo introuvable : l'export reste utilisable sans.
@@ -221,7 +240,7 @@ export function enregistrerPdf(doc, nom) {
  * nombre de régulations par mois, ligne de total : une régulation peut engager plusieurs moyens).
  */
 export async function exporterBilanPdf({ contenu = 'bilan', lignes, activites, totauxMois, mois, section, periode, resume }) {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true })
   const regulations = contenu === 'regulations'
   const parActivite = contenu === 'activites' || regulations
   await dessinerEnteteCrs(doc, {
