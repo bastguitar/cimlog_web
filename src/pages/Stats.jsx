@@ -13,8 +13,22 @@ const FENETRE_JOURS = 30
 // Des fiches créées côté Cim'Alerte sans réel engagement CRS — secours pris
 // en charge par le SDIS, ou clôturés sans aucun moyen envoyé. Comptées à
 // part (voir les tuiles dédiées), jamais dans le reste des statistiques.
-const estSDIS = (s) => s.helicopter === 'SDIS'
-const estSansMoyen = (s) => !s.helicopter || s.helicopter === 'Pas de moyens engagés'
+// Lus par moyensDe (champ hélico ET moyens Cim'Alerte) : les fiches récentes ont le champ hélico
+// vide et leurs moyens dans moyens_engages — « Terrestre Grenoble » sortait des stats comme
+// « sans moyen » (07/12/2026, n°808, 815, 817 et 818 de Grenoble).
+const estSDIS = (s) => {
+  const moyens = moyensDe(s)
+  return moyens.length > 0 && moyens.every((m) => cleMoyen(m) === 'sdis')
+}
+// Des horaires (départ, arrivée, fin) prouvent qu'une équipe CRS est partie : c'est un secours même
+// si le moyen n'a pas été saisi (07/12/2026, demandé — 41 fiches de Nice et de Savoie).
+const aDesHoraires = (s) => Boolean(s.depart_le || s.arrivee_le || s.fin_le)
+// Briançon ne gardait pas trace des régulations dans l'ancien logiciel : ses fiches de cette époque
+// (ids sous 1 000 000 000, la série de Cim'Alerte commence au-delà) sont toutes des secours, même
+// sans moyen saisi (07/12/2026, demandé). Ses fiches Cim'Alerte suivent la règle commune.
+const SECTIONS_SANS_REGULATIONS_AVANT = new Set(['CRS05'])
+const ficheAncienneSansRegulations = (s) => SECTIONS_SANS_REGULATIONS_AVANT.has(s.squad_code) && Number(s.id) < 1_000_000_000
+const estSansMoyen = (s) => sansAucunMoyen(s) && !aDesHoraires(s) && !ficheAncienneSansRegulations(s)
 const estExclu = (s) => estSDIS(s) || estSansMoyen(s)
 
 /*
