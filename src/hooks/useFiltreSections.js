@@ -8,6 +8,7 @@ import {
   positionsSousGroupes,
   departementDeSection,
   departementDe,
+  toSepare,
 } from '../lib/sections'
 
 /**
@@ -136,5 +137,8 @@ export function useFiltreSections(poste) {
             : null,
     // Colonne Unité : plusieurs sections apparaissent (région, ou département en vue Département).
     multiple: selection === 'REGION' || enVueDepartement,
+    // « À traiter » limité au poste connecté (voir toSepare) quand il regarde
+    // sa propre section ; null = toutes les fiches affichées comptent.
+    codesATraiter: poste && selection === null && !enVueDepartement && toSepare(poste.code) ? [poste.code] : null,
   }
 }

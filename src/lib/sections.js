@@ -90,6 +90,17 @@ export function departementDe(s) {
   return departementDeSection(s?.squad_code)
 }
 
+/**
+ * Postes dont « À traiter » ne compte que leurs propres secours (14/12/2026,
+ * demandé) : Albertville, Modane et Courchevel font chacun leurs TO, les
+ * compter ensemble prêtait à confusion quand les secours s'enchaînent. Le
+ * Registre montre toujours le groupe entier ; seul le « À traiter » (compteur,
+ * filtre, liseré rouge) se limite au poste. Même règle côté Track'Alerte
+ * (track-alerte, src/lib/toATraiter.js, POSTES_SEPARES).
+ */
+const POSTES_TO_SEPARES = new Set(['CRS73', 'CRS73M', 'CRS73C'])
+export const toSepare = (squadCode) => POSTES_TO_SEPARES.has(squadCode)
+
 /** Code de la section mère d'un squad_code — lui-même s'il n'a pas de mère connue. */
 export const groupeDe = (squadCode) => CODE_VERS_GROUPE.get(squadCode) ?? squadCode
 

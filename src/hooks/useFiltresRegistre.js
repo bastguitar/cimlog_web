@@ -48,6 +48,9 @@ const DEBUT_A_TRAITER = '2026-11-16T05:00:00.000Z'
 export const estATraiter = (s) =>
   Boolean(s.clotureLe) && s.clotureLe >= DEBUT_A_TRAITER && !s.snosm_to_cree_le && !estRegulation(s)
 
+/** estATraiter, limité aux postes `codes` quand il y en a (useFiltreSections, codesATraiter). */
+export const aTraiterPour = (codes) => (s) => estATraiter(s) && (!codes || codes.includes(s.squad_code))
+
 /** Un texte se retrouve dans une intervention — numéro exact, ou sous-chaîne d'un des champs. */
 function correspond(s, mot) {
   if (String(s.local_id) === mot) return true
@@ -63,7 +66,7 @@ function correspond(s, mot) {
  * seconde liste (l'année N-1, par exemple) avec exactement les mêmes
  * critères que ceux choisis pour l'année affichée par le hook.
  */
-export function filtrerEvenements(evenements, filtres, recherche = '') {
+export function filtrerEvenements(evenements, filtres, recherche = '', aTraiter = estATraiter) {
   const mot = recherche.trim().toLowerCase()
   const communeMot = filtres.commune.trim().toLowerCase()
   const numeroMot = filtres.numero.trim()
@@ -91,7 +94,7 @@ export function filtrerEvenements(evenements, filtres, recherche = '') {
     // Mois civil (0 = janvier) : même mois quelle que soit l'année — la comparaison N-1 des Stats
     // retrouve donc le même mois de l'année précédente.
     if (filtres.mois !== '' && new Date(s.created_at).getMonth() !== Number(filtres.mois)) return false
-    if (filtres.aTraiter && !estATraiter(s)) return false
+    if (filtres.aTraiter && !aTraiter(s)) return false
     return true
   })
 }
@@ -102,7 +105,7 @@ export function filtrerEvenements(evenements, filtres, recherche = '') {
  * critères (mois, n°, commune, secouriste, moyen, activité, recherche
  * libre) sur les mêmes données.
  */
-export function useFiltresRegistre(evenements) {
+export function useFiltresRegistre(evenements, codesATraiter = null) {
   const [recherche, setRecherche] = useState('')
   const [filtres, setFiltres] = useState(FILTRES_VIDES)
   const [filtresOuverts, setFiltresOuverts] = useState(false)
@@ -139,11 +142,13 @@ export function useFiltresRegistre(evenements) {
   const filtresActifs = nombreFiltresActifs > 0 || recherche.trim() !== ''
   // Indépendant du filtre "aTraiter" lui-même (actif ou non) — pour afficher
   // le compte sur le bouton même quand on ne l'a pas encore activé.
-  const nombreATraiter = useMemo(() => evenements.filter(estATraiter).length, [evenements])
+  const cleCodes = codesATraiter?.join(',') ?? ''
+  const aTraiter = useMemo(() => aTraiterPour(cleCodes ? cleCodes.split(',') : null), [cleCodes])
+  const nombreATraiter = useMemo(() => evenements.filter(aTraiter).length, [evenements, aTraiter])
 
   const evenementsFiltres = useMemo(
-    () => filtrerEvenements(evenements, filtres, recherche),
-    [evenements, recherche, filtres]
+    () => filtrerEvenements(evenements, filtres, recherche, aTraiter),
+    [evenements, recherche, filtres, aTraiter]
   )
 
   return {
@@ -157,6 +162,8 @@ export function useFiltresRegistre(evenements) {
     nombreFiltresActifs,
     filtresActifs,
     nombreATraiter,
+    // Même règle que le compteur, pour le liseré rouge des lignes.
+    estATraiter: aTraiter,
     moisAnnee,
     secouristes,
     moyens,

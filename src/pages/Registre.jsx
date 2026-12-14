@@ -3,7 +3,7 @@ import { listerAnnee, sansCodePostal, equipeDe, ficheSecours } from '../lib/regi
 import { STATUTS } from '../lib/statuts'
 import { couleurSection, groupeDe } from '../lib/sections'
 import { regrouperParSemaine, libelleSemaine, numeroSemaine, titreJournee } from '../lib/semaines'
-import { useFiltresRegistre, estATraiter } from '../hooks/useFiltresRegistre'
+import { useFiltresRegistre } from '../hooks/useFiltresRegistre'
 import { ControlesFiltresRegistre, PanneauFiltresRegistre } from '../components/FiltresRegistre'
 import ModaleFiche from '../components/ModaleFiche'
 import { estRegulation, libelleMoyens } from '../lib/moyens'
@@ -99,7 +99,7 @@ export default function Registre({ fSections }) {
   // Vue Section / Département (en-tête) : identité en vue Section, voir useFiltreSections.
   const { filtrerVue } = fSections
   const evenementsVue = useMemo(() => filtrerVue(evenements), [filtrerVue, evenements])
-  const f = useFiltresRegistre(evenementsVue)
+  const f = useFiltresRegistre(evenementsVue, fSections.codesATraiter)
   const evenementsVisibles = f.evenementsFiltres
   const semaines = useMemo(() => regrouperParSemaine(evenementsVisibles), [evenementsVisibles])
   const colonnes = useMemo(() => colonnesRegistre(fSections.multiple), [fSections.multiple])
@@ -222,7 +222,7 @@ export default function Registre({ fSections }) {
                         key={s.id}
                         // Rouge seulement pour une intervention à traiter (même règle que le
                         // compteur « À traiter ») : neutre pour celles d'avant le lancement.
-                        className={`ligne-registre ${s.snosm_to_cree_le ? 'ligne-traitee-registre' : estATraiter(s) ? 'ligne-a-traiter-registre' : ''}`}
+                        className={`ligne-registre ${s.snosm_to_cree_le ? 'ligne-traitee-registre' : f.estATraiter(s) ? 'ligne-a-traiter-registre' : ''}`}
                         onClick={() => setFicheId(s.id)}
                       >
                         <td>

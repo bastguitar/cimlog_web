@@ -86,7 +86,7 @@ export default function CarteIGN({ poste, fSections }) {
   // Vue Section / Département (en-tête) : identité en vue Section, voir useFiltreSections.
   const { filtrerVue } = fSections
   const evenementsVue = useMemo(() => filtrerVue(evenements), [filtrerVue, evenements])
-  const f = useFiltresRegistre(evenementsVue)
+  const f = useFiltresRegistre(evenementsVue, fSections.codesATraiter)
 
   const points = useMemo(
     () =>
