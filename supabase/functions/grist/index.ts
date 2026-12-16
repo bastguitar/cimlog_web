@@ -430,6 +430,9 @@ function versVictimeApp(f: Record<string, unknown>) {
     lieu_naissance_track_alerte: f.LieuNaissance || null,
     commune_track_alerte: f.Commune || null,
     code_postal_track_alerte: f.CodePostal || null,
+    // Pays de l'adresse (16/12/2026), distinct de la nationalité : libellé Track'Alerte, souvent avec
+    // drapeau (« 🇬🇧 R.U. ») — ramené à la liste SNOSM par paysSnosmDepuis (optionsSnosm.js).
+    pays_track_alerte: f.Pays || null,
     profession_track_alerte: f.Profession || null,
   }
   for (const [appKey, gristCol, type] of CHAMPS_SNOSM_VICTIME) base[appKey] = depuisGrist(f[gristCol], type)
@@ -1507,7 +1510,7 @@ async function cosTelephonisteDuJour(docId: string, apiKey: string, section: str
  */
 const COLONNES_VICTIME_A_ANONYMISER = [
   'Nom', 'Prenom', 'DateNaissance', 'LieuNaissance', 'Nationalite', 'Profession',
-  'Telephone', 'Adresse', 'CodePostal', 'Commune', 'Circonstances', 'InfosComplementaires',
+  'Telephone', 'Adresse', 'CodePostal', 'Commune', 'Pays', 'Circonstances', 'InfosComplementaires',
   'SnosmLieuNaissance', 'SnosmProfession', 'SnosmDemeurant', 'SnosmCommune', 'SnosmPays', 'SnosmCodePostal',
 ]
 const COLONNES_INTERVENTION_A_ANONYMISER = [

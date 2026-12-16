@@ -57,6 +57,7 @@ import {
   OPTIONS_MATERIEL_AVALANCHE,
   OPTIONS_NATIONALITE,
   OPTIONS_PAYS,
+  paysSnosmDepuis,
   sexeDepuis,
 } from '../../lib/optionsSnosm'
 import {
@@ -751,8 +752,9 @@ function brouillonUneVictimeDepuis(v) {
   if (!bv.snosm_lieu_naissance && v.lieu_naissance_track_alerte) bv.snosm_lieu_naissance = v.lieu_naissance_track_alerte
   if (!bv.snosm_commune && v.commune_track_alerte) bv.snosm_commune = v.commune_track_alerte
   if (!bv.snosm_profession && v.profession_track_alerte) bv.snosm_profession = v.profession_track_alerte
-  // Pays : France par défaut (immense majorité des cas), toujours modifiable ensuite via le menu déroulant.
-  if (!bv.snosm_pays) bv.snosm_pays = 'France'
+  // Pays : celui de l'adresse saisi dans Track'Alerte (16/12/2026), ramené au menu SNOSM ; France
+  // s'il n'a pas été saisi (immense majorité des cas). Toujours modifiable ensuite via le menu déroulant.
+  if (!bv.snosm_pays) bv.snosm_pays = paysSnosmDepuis(v.pays_track_alerte)
   // Sexe : reclassé depuis la valeur brute Track'Alerte ('F'/'M'…) vers 'Femme'/'Homme' (radio SNOSM).
   if (bv.sexe) bv.sexe = sexeDepuis(bv.sexe) ?? bv.sexe
   return bv

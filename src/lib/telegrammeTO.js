@@ -12,6 +12,7 @@ import {
   autoritesAviseesDefaut,
   snosmStatutDepuis,
   sexeDepuis,
+  paysSnosmDepuis,
 } from './optionsSnosm'
 
 /**
@@ -360,7 +361,7 @@ function avecPreremplissages(fiche) {
     if (!v.snosm_lieu_naissance) v.snosm_lieu_naissance = v.lieu_naissance_track_alerte || null
     if (!v.snosm_commune) v.snosm_commune = v.commune_track_alerte || null
     if (!v.snosm_profession) v.snosm_profession = v.profession_track_alerte || null
-    if (!v.snosm_pays) v.snosm_pays = 'France'
+    if (!v.snosm_pays) v.snosm_pays = paysSnosmDepuis(v.pays_track_alerte)
     if (v.sexe) v.sexe = sexeDepuis(v.sexe) ?? v.sexe
     return v
   })

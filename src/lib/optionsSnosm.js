@@ -450,6 +450,63 @@ const PAYS_RESTE_DU_MONDE = [
 ]
 export const OPTIONS_PAYS = [...PAYS_EUROPE, ...PAYS_RESTE_DU_MONDE, 'Autre']
 
+/** Clé de comparaison d'un nom de pays : sans drapeau ni accents, apostrophes et tirets unifiés. */
+const clePays = (texte) =>
+  String(texte ?? '')
+    .replace(/[’`]/g, "'")
+    .replace(/[^\p{L}\s'‑-]/gu, '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\s‑-]+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+// Libellés de la liste des pays de Track'Alerte (indicatifs téléphoniques) qui n'ont pas le même nom
+// dans le menu SNOSM, plus quelques saisies libres courantes. Les départements et collectivités
+// d'outre-mer sont en France pour le SNOSM.
+const ALIAS_PAYS = {
+  ru: 'Royaume-Uni',
+  uk: 'Royaume-Uni',
+  'royaume uni': 'Royaume-Uni',
+  angleterre: 'Royaume-Uni',
+  ecosse: 'Royaume-Uni',
+  'pays de galles': 'Royaume-Uni',
+  'grande bretagne': 'Royaume-Uni',
+  'irlande du nord': 'Royaume-Uni',
+  usa: 'États-Unis',
+  'etats unis rappel': 'États-Unis',
+  'canada rappel': 'Canada',
+  tchequie: 'République tchèque',
+  hollande: 'Pays-Bas',
+  'rd congo': 'Congo (RD)',
+  'republique centrafricaine': 'Centrafrique',
+  myanmar: 'Birmanie',
+  'etats federes de micronesie': 'Micronésie',
+  'territoires palestiniens': 'Palestine',
+  guadeloupe: 'France',
+  martinique: 'France',
+  'guyane francaise': 'France',
+  'la reunion': 'France',
+  mayotte: 'France',
+  'nouvelle caledonie': 'France',
+  'polynesie francaise': 'France',
+  'saint pierre et miquelon': 'France',
+  'wallis et futuna': 'France',
+}
+const OPTION_PAR_CLE = new Map(OPTIONS_PAYS.map((o) => [clePays(o), o]))
+
+/**
+ * Pays de l'adresse saisi dans Track'Alerte (« 🇬🇧 R.U. », « Italie », saisie libre…) -> entrée du
+ * menu Pays SNOSM (OPTIONS_PAYS). Vide : France, comme avant (cas le plus courant, pays non précisé).
+ * Pays inconnu du menu ou ambigu (« États-Unis / Canada ») : « Autre », plutôt que France, pour que
+ * le choix reste à faire à la main.
+ */
+export function paysSnosmDepuis(brut) {
+  const cle = clePays(brut)
+  if (!cle) return 'France'
+  return OPTION_PAR_CLE.get(cle) ?? ALIAS_PAYS[cle] ?? 'Autre'
+}
+
 export const OPTIONS_CIRCONSTANCES_VICTIME = [
   'AVALANCHE',
   'CHUTE DE PIERRES',
