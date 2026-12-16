@@ -80,6 +80,38 @@
   box-shadow: none;
 }
 
+.lien-connexion {
+  align-self: center;
+  font: inherit;
+  font-size: 13px;
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.carte-connexion-large {
+  width: 320px;
+}
+
+.qr-double-auth {
+  align-self: center;
+  width: 180px;
+  height: 180px;
+  background: #fff;
+  padding: 8px;
+  border-radius: 4px;
+}
+
+.secret-double-auth {
+  font-size: 12px;
+  text-align: center;
+  word-break: break-all;
+  margin: 0;
+}
+
 .message-erreur {
   color: var(--accent);
   font-size: 14px;
@@ -1621,6 +1653,29 @@ main > * {
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
+}
+
+.menu-direction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Compte direction (16/12/2026) : rappel permanent que rien n'est modifiable. */
+.badge-direction {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* Sections sous leur région, dans le menu de la direction. */
+.option-menu-sections.option-retrait {
+  padding-left: 26px;
+  font-weight: 500;
 }
 
 .point-section-region {

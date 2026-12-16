@@ -1586,7 +1586,9 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
             </button>
           </>
         )}
-        {pretPourTO && (
+        {/* Pas en lecture seule (autre section, compte direction) : « Créer le TO » enregistre le
+            modèle dans la fiche, le serveur le refuserait. Le TO reste téléchargeable depuis le Registre. */}
+        {pretPourTO && !lectureSeule && (
           <button type="button" className="bouton-principal" onClick={validerEtCreerTO} disabled={creationTO}>
             {creationTO ? '…' : 'Créer le TO'}
           </button>

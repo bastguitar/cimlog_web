@@ -109,7 +109,8 @@ export default function CarteIGN({ poste, fSections }) {
       : null
   const centreCarte = sectionActive?.lat && sectionActive?.lon ? [Number(sectionActive.lat), Number(sectionActive.lon)] : centre
   const zoomCarte = sectionActive?.zoom ?? zoom
-  const limitesRegion = fSections.selection === 'REGION' && points.length > 0 ? points.map((p) => [p.lat, p.lon]) : null
+  const vueLarge = fSections.cadrageLarge ?? fSections.selection === 'REGION'
+  const limitesRegion = vueLarge && points.length > 0 ? points.map((p) => [p.lat, p.lon]) : null
 
   return (
     <section className="page page-mc">

@@ -37,6 +37,9 @@ UPDATE sections SET region = 'Pyrénées'
   WHERE code IN ('CRS65', 'CRS65G', 'CRS65L', 'CRS65S', 'CRS66', 'CRS66B');
 
 /*
+ * REDÉFINIE par acces_direction.sql (16/12/2026, accès direction) : si ce
+ * script est rejoué, relancer acces_direction.sql ensuite.
+ *
  * Codes de toutes les sections de la même région que le poste connecté —
  * usage interne aux fonctions ci-dessous UNIQUEMENT (jamais dans une policy
  * RLS de table : voir l'entête).

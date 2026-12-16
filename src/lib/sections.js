@@ -164,3 +164,21 @@ export async function sectionsDeLaRegion(codeSection) {
 
   return meres.map((s) => ({ ...s, couleur: couleurSection(s.code) }))
 }
+
+/**
+ * Sections mères des régions d'un compte DIRECTION (Alpes, Pyrénées…), avec
+ * leur couleur — même liste que sectionsDeLaRegion, sur plusieurs régions.
+ * Ce n'est qu'un menu : ce que la direction peut réellement lire est décidé
+ * côté serveur (cimlog_squad_codes_region, acces_direction.sql).
+ */
+export async function sectionsDesRegions(regions) {
+  if (!regions?.length) return []
+  const { data, error } = await supabase
+    .from('sections')
+    .select('code, nom, region, lat, lon, zoom')
+    .in('code', Object.keys(GROUPES))
+    .in('region', regions)
+    .order('nom', { ascending: true })
+  if (error) throw new Error(`Sections : ${error.message}`)
+  return data.map((s) => ({ ...s, couleur: couleurSection(s.code) }))
+}

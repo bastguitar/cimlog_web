@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { connecter, postesDeConnexion } from '../lib/session'
+import ConnexionDirection from './ConnexionDirection'
 
 /**
  * Écran de connexion — mêmes comptes de poste que alerte_secours_web.
@@ -9,7 +10,10 @@ import { connecter, postesDeConnexion } from '../lib/session'
  * sur ce formulaire, mais autant dire pourquoi plutôt que de laisser croire
  * à une simple visite normale.
  */
-export default function Connexion({ onConnecte, erreurInitiale = null }) {
+export default function Connexion({ onConnecte, erreurInitiale = null, directionEnAttente = false }) {
+  // Compte nominatif de la direction (lib/direction.js) — `directionEnAttente` :
+  // code e-mail déjà validé, il ne manque que la double authentification.
+  const [modeDirection, setModeDirection] = useState(directionEnAttente)
   const [postes, setPostes] = useState([])
   const [identifiant, setIdentifiant] = useState('')
   const [motDePasse, setMotDePasse] = useState('')
@@ -36,6 +40,16 @@ export default function Connexion({ onConnecte, erreurInitiale = null }) {
     } finally {
       setEnCours(false)
     }
+  }
+
+  if (modeDirection) {
+    return (
+      <ConnexionDirection
+        onConnecte={onConnecte}
+        onRetour={() => setModeDirection(false)}
+        etapeInitiale={directionEnAttente ? 'mfa' : 'email'}
+      />
+    )
   }
 
   return (
@@ -76,6 +90,10 @@ export default function Connexion({ onConnecte, erreurInitiale = null }) {
 
         <button type="submit" className="bouton-principal" disabled={enCours || !identifiant || !motDePasse}>
           {enCours ? 'Connexion…' : 'Se connecter'}
+        </button>
+
+        <button type="button" className="lien-connexion" onClick={() => setModeDirection(true)}>
+          Accès direction
         </button>
       </form>
     </div>

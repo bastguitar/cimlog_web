@@ -7,7 +7,9 @@ import Stats from './pages/Stats'
 import { deconnecter, posteConnecte } from './lib/session'
 import { supabase } from './lib/supabase'
 import { useFiltreSections } from './hooks/useFiltreSections'
+import { useFiltreDirection } from './hooks/useFiltreDirection'
 import SelecteurSections from './components/SelecteurSections'
+import SelecteurDirection from './components/SelecteurDirection'
 import GardeInactivite from './components/GardeInactivite'
 import logoTrackLog from './assets/logo-tracklog.png'
 import './App.css'
@@ -17,7 +19,14 @@ export default function App() {
   const [erreurAuto, setErreurAuto] = useState(null)
   // En haut de l'arbre : la sélection de section doit survivre à la
   // navigation entre onglets, pas repartir de zéro à chaque page.
-  const fSections = useFiltreSections(poste || null)
+  // Compte direction (lib/direction.js) : son propre filtre, toujours en lecture
+  // seule — celui des postes reste strictement inchangé. Les deux hooks sont
+  // appelés à chaque rendu (règle des hooks), seul l'un reçoit le compte.
+  const direction = Boolean(poste?.direction)
+  const directionPrete = direction && !poste.mfaRequis
+  const fPoste = useFiltreSections(poste && !direction ? poste : null)
+  const fDirection = useFiltreDirection(directionPrete ? poste : null)
+  const fSections = direction ? fDirection : fPoste
 
   useEffect(() => {
     /*
@@ -56,6 +65,8 @@ export default function App() {
 
   if (poste === undefined) return null
   if (!poste) return <Connexion onConnecte={setPoste} erreurInitiale={erreurAuto} />
+  // Code e-mail validé mais pas encore la double authentification (page rechargée entre les deux).
+  if (direction && poste.mfaRequis) return <Connexion onConnecte={setPoste} directionEnAttente />
 
   return (
     <BrowserRouter>
@@ -92,14 +103,24 @@ export default function App() {
                 </button>
               </div>
             )}
-            <SelecteurSections
-              sections={fSections.sections}
-              region={fSections.region}
-              selection={fSections.selection}
-              onSelect={fSections.selectionner}
-              nomPropre={fSections.nomPropre}
-              couleurPropre={fSections.couleurPropre}
-            />
+            {direction ? (
+              <SelecteurDirection
+                sections={fSections.sections}
+                regions={fSections.regions}
+                selection={fSections.selection}
+                onSelect={fSections.selectionner}
+                nomTout={fSections.nomPropre}
+              />
+            ) : (
+              <SelecteurSections
+                sections={fSections.sections}
+                region={fSections.region}
+                selection={fSections.selection}
+                onSelect={fSections.selectionner}
+                nomPropre={fSections.nomPropre}
+                couleurPropre={fSections.couleurPropre}
+              />
+            )}
             <button
               type="button"
               className="bouton-deconnexion"
@@ -116,18 +137,23 @@ export default function App() {
           </div>
         </header>
 
+        {/* La direction n'a pas de « propre section » vers laquelle revenir. */}
         <GardeInactivite
-          actif={fSections.selection != null}
+          actif={!direction && fSections.selection != null}
           nomSection={poste.nom}
           onExpiration={fSections.reinitialiser}
         />
 
         <main>
-          <Routes>
-            <Route path="/" element={<Registre poste={poste} fSections={fSections} />} />
-            <Route path="/carte" element={<CarteIGN poste={poste} fSections={fSections} />} />
-            <Route path="/stats" element={<Stats poste={poste} fSections={fSections} />} />
-          </Routes>
+          {direction && !fSections.pret ? (
+            <p className="aide">{fSections.erreurSections ?? 'Chargement des sections…'}</p>
+          ) : (
+            <Routes>
+              <Route path="/" element={<Registre poste={poste} fSections={fSections} />} />
+              <Route path="/carte" element={<CarteIGN poste={poste} fSections={fSections} />} />
+              <Route path="/stats" element={<Stats poste={poste} fSections={fSections} />} />
+            </Routes>
+          )}
         </main>
       </div>
     </BrowserRouter>

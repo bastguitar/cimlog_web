@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { accesDirection } from './direction'
 
 /**
  * Identité du poste — repris à l'identique de alerte_secours_web/src/lib/session.js.
@@ -19,10 +20,14 @@ export async function posteConnecte() {
   const { data, error } = await supabase
     .from('profils')
     .select('section, sections(code, nom, identifiant, groupe, annuaire_section_id, lat, lon, zoom)')
-    .single()
+    .maybeSingle()
   if (error) throw new Error(`Profil du poste introuvable : ${error.message}`)
+  if (data?.sections) return data.sections
 
-  return data.sections
+  // Pas de poste : compte nominatif de la direction (voir lib/direction.js).
+  const direction = await accesDirection()
+  if (direction) return direction
+  throw new Error('Profil du poste introuvable.')
 }
 
 /** Postes proposés à la connexion : tous ceux qui ont un identifiant propre. */
