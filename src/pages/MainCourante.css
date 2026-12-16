@@ -2,26 +2,33 @@
  * Main courante de Track'Alerte, en lecture seule (src/pages/MainCourante.jsx) — même dessin que
  * la main courante plein écran du poste : règles reprises de track-alerte/src/Dashboard.css le
  * 16/12/2026, classes préfixées « mct- » (Track'Log a déjà ses propres .nav-jour-mc, .numero-mc…
- * pour le Registre et les Stats, qui ne doivent pas bouger). Toujours en clair, comme dans
- * Track'Alerte, même si le navigateur est en mode sombre.
+ * pour le Registre et les Stats, qui ne doivent pas bouger). Couleurs alignées sur Track'Log
+ * (bleu marine --chaleur, gris et cartes de index.css, mode sombre compris) : seuls les signaux
+ * gardent leur teinte (alerte, SG, médicalisation, avancement des secours, couleurs des postes).
  */
 .mct-panneau-main-courante {
   --urgence: #c2410c;
-  --bordure: rgba(0, 0, 0, 0.16);
-  --texte: #1f2933;
-  --texte-doux: #667080;
-  color-scheme: light;
+  --bordure: var(--border);
+  --texte: var(--text-h);
+  --texte-doux: color-mix(in srgb, var(--text) 70%, var(--bg-card));
+  --bandeau-mc: linear-gradient(135deg, #3b5a82, #24344a);
+  /* Fond plein sous un texte blanc : le --chaleur du mode sombre est trop clair pour ça. */
+  --plein-mc: var(--chaleur);
   display: flex;
   flex-direction: column;
   height: calc(100svh - 104px);
   min-height: 24rem;
   overflow: hidden;
-  font-family: system-ui, sans-serif;
+  font-family: var(--sans);
   color: var(--texte);
-  background: rgba(255, 255, 255, 0.98);
+  background: var(--bg-card);
   border: 1px solid var(--bordure);
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+}
+
+@media (prefers-color-scheme: dark) {
+  .mct-panneau-main-courante { --plein-mc: #4a6d99; }
 }
 
 .mct-panneau-main-courante button { font-family: inherit; }
@@ -48,11 +55,11 @@
 .mct-vue-synoptique .erreur {
   margin: 0;
   padding: 0.8rem 0.9rem;
-  color: #b91c1c;
+  color: var(--rouge-alerte);
   font-size: 0.85rem;
 }
 
-.mct-pastille-sg-mc { --couleur-secours: #0f766e; }
+.mct-pastille-sg-mc { --couleur-secours: var(--plein-mc); }
 
 .mct-bloc-effectifs-mc {
   flex: none;
@@ -62,7 +69,7 @@
   gap: 0.5rem;
   padding: 0.55rem 0.9rem;
   border-bottom: 1px solid var(--bordure);
-  background: linear-gradient(#fffaf0, #fdf3de);
+  background: var(--chaleur-bg);
   font-size: 0.82rem;
 }
 
@@ -85,11 +92,11 @@
   gap: 0.35rem;
   padding: 0.2rem 0.65rem;
   border-radius: 999px;
-  background: #fff;
-  border: 1px solid #f0deb0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
 }
 
-.mct-role-effectif-mc { font-weight: 700; color: #92650b; }
+.mct-role-effectif-mc { font-weight: 700; color: var(--chaleur); }
 
 li.mct-mc-rayee .mct-contenu-mc,
 li.mct-mc-rayee .mct-numero-mc,
@@ -108,7 +115,7 @@ li.mct-mc-rayee .mct-origine-mc {
   font-size: 0.8rem;
   font-weight: 700;
   color: #fff;
-  background: linear-gradient(135deg, #0f766e, #115e59);
+  background: var(--bandeau-mc);
 }
 
 .mct-titre-panneau-mc { flex: 1; }
@@ -146,7 +153,7 @@ li.mct-mc-rayee .mct-origine-mc {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.mct-bascule-mode-mc button.actif { background: #fff; color: #115e59; }
+.mct-bascule-mode-mc button.actif { background: #fff; color: #24344a; }
 
 .mct-bascule-mode-mc button:not(.actif):hover { color: #fff; }
 
@@ -220,7 +227,7 @@ li.mct-mc-rayee .mct-origine-mc {
   font-family: system-ui, sans-serif;
   font-weight: 400;
   text-transform: none;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--bordure);
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
@@ -243,14 +250,14 @@ li.mct-mc-rayee .mct-origine-mc {
   width: 1.7rem;
   height: 1.7rem;
   font-size: 1rem;
-  color: #0f766e;
-  background: #f0fdfa;
+  color: var(--chaleur);
+  background: var(--chaleur-bg);
   border: none;
   border-radius: 999px;
   cursor: pointer;
 }
 
-.mct-entete-calendrier-mc button:hover:not(:disabled) { background: #ccfbf1; }
+.mct-entete-calendrier-mc button:hover:not(:disabled) { background: var(--chaleur-bg); }
 
 .mct-entete-calendrier-mc button:disabled { opacity: 0.35; cursor: default; }
 
@@ -272,11 +279,11 @@ li.mct-mc-rayee .mct-origine-mc {
 .mct-grille-calendrier-mc .mct-col-semaine-mc {
   width: 2.6rem;
   padding-right: 0.35rem;
-  border-right: 1px solid #e5e7eb;
+  border-right: 1px solid var(--border);
   background: none;
 }
 
-.mct-grille-calendrier-mc td.mct-col-semaine-mc + td { border-left: 4px solid #fff; }
+.mct-grille-calendrier-mc td.mct-col-semaine-mc + td { border-left: 4px solid var(--bg-card); }
 
 .mct-grille-calendrier-mc th.mct-col-semaine-mc {
   font-size: 0.6rem;
@@ -291,12 +298,12 @@ li.mct-mc-rayee .mct-origine-mc {
   font-size: 0.62rem;
   font-weight: 600;
   line-height: 1.3;
-  color: #8a94a3;
-  border: 1px solid #e5e7eb;
+  color: var(--texte-doux);
+  border: 1px solid var(--border);
   border-radius: 4px;
 }
 
-.mct-semaine-alerte-mc td:not(.mct-col-semaine-mc) { background: #fef3c7; }
+.mct-semaine-alerte-mc td:not(.mct-col-semaine-mc) { background: color-mix(in srgb, #f59e0b 20%, var(--bg-card)); }
 
 .mct-semaine-alerte-mc td:nth-child(2) { border-radius: 6px 0 0 6px; }
 
@@ -319,20 +326,20 @@ li.mct-mc-rayee .mct-origine-mc {
   cursor: pointer;
 }
 
-.mct-jour-calendrier-mc:hover:not(:disabled) { background: rgba(15, 118, 110, 0.12); }
+.mct-jour-calendrier-mc:hover:not(:disabled) { background: var(--chaleur-bg); }
 
-.mct-jour-calendrier-mc.hors-mois { color: #a3acb9; }
+.mct-jour-calendrier-mc.hors-mois { color: var(--texte-doux); }
 
-.mct-jour-calendrier-mc.aujourdhui { border-color: #0f766e; font-weight: 700; }
+.mct-jour-calendrier-mc.aujourdhui { border-color: var(--chaleur); font-weight: 700; }
 
 .mct-jour-calendrier-mc.choisi,
 .mct-jour-calendrier-mc.choisi:hover:not(:disabled) {
   color: #fff;
   font-weight: 700;
-  background: #0f766e;
+  background: var(--plein-mc);
 }
 
-.mct-jour-calendrier-mc:disabled { color: #d0d5dd; cursor: default; }
+.mct-jour-calendrier-mc:disabled { color: var(--border); cursor: default; }
 
 .mct-legende-calendrier-mc {
   display: flex;
@@ -346,7 +353,7 @@ li.mct-mc-rayee .mct-origine-mc {
 .mct-pastille-alerte-mc {
   width: 0.9rem;
   height: 0.6rem;
-  background: #fef3c7;
+  background: color-mix(in srgb, #f59e0b 20%, var(--bg-card));
   border: 1px solid #f59e0b;
   border-radius: 3px;
 }
@@ -357,14 +364,14 @@ li.mct-mc-rayee .mct-origine-mc {
   font-weight: 700;
   text-transform: none;
   padding: 0.28rem 0.7rem;
-  color: #115e59;
-  background: #fff;
+  color: var(--chaleur);
+  background: var(--bg-card);
   border: none;
   border-radius: 999px;
   cursor: pointer;
 }
 
-.mct-bouton-aujourdhui-mc:hover { background: #ecfdf5; }
+.mct-bouton-aujourdhui-mc:hover { background: var(--chaleur-bg); }
 
 .mct-aide-jour-passe {
   flex: none;
@@ -407,25 +414,25 @@ li.mct-mc-rayee .mct-origine-mc {
   cursor: pointer;
 }
 
-.mct-filtre-postes-mc option { color: #0f172a; }
+.mct-filtre-postes-mc option { color: var(--texte); }
 
 .mct-poste-mc {
   display: block;
   font-size: 0.68rem;
   font-weight: 700;
-  color: #0f766e;
+  color: var(--chaleur);
 }
 
 .mct-liste-main-courante {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  background: rgba(255, 255, 255, 0.98);
+  background: var(--bg-card);
 }
 
 .mct-liste-main-courante ul { list-style: none; margin: 0; padding: 0; }
 
-.mct-liste-main-courante li + li { border-top: 1px solid #eef0f3; }
+.mct-liste-main-courante li + li { border-top: 1px solid var(--border); }
 
 .mct-liste-main-courante .mct-fin-mc { height: 0; border-top: none; }
 
@@ -433,7 +440,7 @@ li.mct-mc-rayee .mct-origine-mc {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  background: rgba(255, 255, 255, 0.98);
+  background: var(--bg-card);
 }
 
 .mct-grille-synoptique { display: grid; }
@@ -447,7 +454,7 @@ li.mct-mc-rayee .mct-origine-mc {
   align-items: center;
   justify-content: flex-end;
   padding: 0.3rem 0.5rem;
-  background: #f8fafc;
+  background: color-mix(in srgb, var(--bg-alt) 55%, var(--bg-card));
   border-right: 1px solid var(--bordure);
   border-bottom: 1px solid var(--bordure);
   font-size: 0.7rem;
@@ -466,7 +473,7 @@ li.mct-mc-rayee .mct-origine-mc {
 }
 
 .mct-repere-heure-synoptique.impair,
-.mct-cellule-synoptique.impair { background: #f8fafc; }
+.mct-cellule-synoptique.impair { background: color-mix(in srgb, var(--bg-alt) 55%, var(--bg-card)); }
 
 .mct-entete-colonne-synoptique {
   position: sticky;
@@ -477,7 +484,7 @@ li.mct-mc-rayee .mct-origine-mc {
   justify-content: center;
   gap: 0.25rem;
   padding: 0.4rem 0.6rem;
-  background: #fff;
+  background: var(--bg-card);
   border-right: 1px solid var(--bordure);
   border-bottom: 1px solid var(--bordure);
   border-top: 3px solid transparent;
@@ -521,7 +528,7 @@ li.mct-mc-rayee .mct-origine-mc {
 
 .mct-carte-synoptique {
   padding: 0.3rem 0.5rem;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--bordure);
   border-radius: 6px;
   font-size: 0.72rem;
@@ -571,7 +578,7 @@ li.mct-mc-rayee .mct-origine-mc {
   cursor: pointer;
 }
 
-.mct-liste-main-courante button.mct-ligne-mc:hover { background: #f0fdfa; }
+.mct-liste-main-courante button.mct-ligne-mc:hover { background: var(--chaleur-bg); }
 
 .mct-heure-mc {
   display: flex;
@@ -656,7 +663,7 @@ li.mct-mc-rayee .mct-origine-mc {
 }
 
 .mct-contenu-mc.mention-sg {
-  color: #9f1d1d;
+  color: var(--rouge-alerte);
 }
 
 .mct-contenu-mc.systeme {
@@ -667,8 +674,8 @@ li.mct-mc-rayee .mct-origine-mc {
   padding: 0.3rem 0.65rem;
   border-radius: 10px;
   border-left: 3px solid var(--urgence);
-  background: #fff1e6;
-  color: #7c2d12;
+  background: color-mix(in srgb, var(--urgence) 11%, var(--bg-card));
+  color: color-mix(in srgb, var(--urgence) 60%, var(--text-h));
   font-style: normal;
   font-weight: 500;
 }
@@ -701,8 +708,8 @@ li.mct-mc-rayee .mct-origine-mc {
   padding: 0.1rem 0.55rem;
   border-radius: 999px;
   white-space: nowrap;
-  background: #e2e8f0;
-  color: #334155;
+  background: var(--border);
+  color: var(--texte);
 }
 
 .mct-ligne-mc-generale {
@@ -724,7 +731,7 @@ li.mct-mc-rayee .mct-origine-mc {
   gap: 0.4rem;
   padding: 0.6rem 0.8rem;
   border-top: 1px solid var(--bordure);
-  background: #f8fafc;
+  background: color-mix(in srgb, var(--bg-alt) 55%, var(--bg-card));
 }
 
 .mct-reactions-mc {
@@ -736,21 +743,21 @@ li.mct-mc-rayee .mct-origine-mc {
 
 .mct-reaction-mc {
   padding: 0 0.35rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: #f8fafc;
+  background: color-mix(in srgb, var(--bg-alt) 55%, var(--bg-card));
   font-size: 0.75rem;
   font-weight: 600;
   font-style: normal;
   line-height: 1.5;
-  color: #334155;
+  color: var(--texte);
   white-space: nowrap;
   cursor: default;
 }
 
 .mct-liste-main-courante li { position: relative; }
 
-.mct-etiquette-nouvelle-alerte.regulation { color: #64748b; }
+.mct-etiquette-nouvelle-alerte.regulation { color: var(--texte-doux); }
 
 .mct-decision-regulation { font-weight: 700; }
 
@@ -787,7 +794,7 @@ li.mct-mc-rayee .mct-origine-mc {
   background: rgba(37, 99, 235, 0.07);
   font-size: 0.8rem;
   font-weight: 400;
-  color: #334155;
+  color: var(--texte);
   text-align: left;
   cursor: pointer;
 }
@@ -796,18 +803,18 @@ li.mct-mc-rayee .mct-origine-mc {
 
 .mct-texte-citation-mc { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
 
-.mct-texte-citation-mc strong { color: #1d4ed8; font-size: 0.75rem; }
+.mct-texte-citation-mc strong { color: color-mix(in srgb, #2563eb 70%, var(--text-h)); font-size: 0.75rem; }
 
-.mct-texte-citation-mc strong time { margin-left: 0.4rem; font-weight: 400; color: #64748b; }
+.mct-texte-citation-mc strong time { margin-left: 0.4rem; font-weight: 400; color: var(--texte-doux); }
 
 .mct-texte-citation-mc > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.mct-texte-citation-mc em { color: #64748b; }
+.mct-texte-citation-mc em { color: var(--texte-doux); }
 
 .mct-liste-main-courante li.mct-message-retrouve { animation: mct-message-retrouve 1.6s ease-out; }
 
 @keyframes mct-message-retrouve {
-  0%, 40% { background: #fef3c7; }
+  0%, 40% { background: color-mix(in srgb, #f59e0b 20%, var(--bg-card)); }
   100% { background: transparent; }
 }
 
@@ -822,23 +829,23 @@ li.mct-mc-rayee .mct-origine-mc {
   font-size: 0.78rem;
   font-weight: 600;
   padding: 0.3rem 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--couleur-secours, #94a3b8) 55%, #d7dce2);
+  border: 1px solid color-mix(in srgb, var(--couleur-secours, var(--texte-doux)) 55%, var(--border));
   border-radius: 999px;
   /* Fond teinté même non sélectionnée — demandé le 11/10/2026 : avec un
      simple fond blanc, seuls la bordure et le texte (petits, 0.78rem)
      portaient la couleur de statut, trop discret pour se voir d'un coup
      d'œil. Toujours la même palette que les onglets (voir couleurProgression,
      lib/intervention.js — gris pour clôturé, pas rouge, demandé le 10/10/2026). */
-  background: color-mix(in srgb, var(--couleur-secours, #94a3b8) 14%, #fff);
-  color: var(--couleur-secours, #475569);
+  background: color-mix(in srgb, var(--couleur-secours, var(--texte-doux)) 14%, var(--bg-card));
+  color: var(--couleur-secours, var(--texte-doux));
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.mct-pastille-cible-mc:hover { border-color: var(--couleur-secours, #0f766e); }
+.mct-pastille-cible-mc:hover { border-color: var(--couleur-secours, var(--chaleur)); }
 
 .mct-pastille-cible-mc.actif {
-  background: var(--couleur-secours, var(--accent-rubrique, #0f766e));
+  background: var(--couleur-secours, var(--accent-rubrique, var(--plein-mc)));
   border-color: transparent;
   color: #fff;
 }
