@@ -2323,14 +2323,17 @@ main > * {
    passerAuSuivant) avant de changer d'onglet. position: sticky (pas fixed) : reste ancré au
    panneau qui défile, pas à toute la fenêtre — n'empiète donc jamais sur les boutons Annuler/
    Enregistrer/Valider en dessous. pointer-events: none sur la barre elle-même : l'espace vide à
-   sa gauche laisse passer clics/scroll, seul le bouton rond capte les clics. */
+   sa gauche laisse passer clics/scroll, seul le bouton rond capte les clics.
+   margin-top: auto : sur un onglet plus court que le panneau, la barre descend tout en bas au lieu
+   de suivre la fin du contenu — la flèche reste au même endroit d'un onglet à l'autre (demande
+   du 16/12/2026). */
 .barre-onglet-suivant-snosm {
   position: sticky;
   bottom: 10px;
   display: flex;
   justify-content: flex-end;
   padding-right: 6px;
-  margin-top: -14px;
+  margin-top: auto;
   pointer-events: none;
 }
 

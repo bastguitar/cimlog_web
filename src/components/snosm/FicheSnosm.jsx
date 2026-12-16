@@ -48,7 +48,7 @@ import {
   OPTIONS_GESTES_SECOURISME,
   OPTIONS_TECHNIQUES_EVACUATION,
   snosmStatutDepuis,
-  OPTIONS_AUTORITES_AVISEES,
+  optionsAutoritesAvisees,
   autoritesAviseesDefaut,
   OPTIONS_OUI_NON,
   OPTIONS_MOYENS_LOCALISATION_AVALANCHE,
@@ -335,7 +335,8 @@ const GROUPES_AVIS = [
   {
     titre: 'Autorités et médias',
     champs: [
-      { cle: 'snosm_autorites_avisees', label: 'Autorités avisée(s)', type: 'tags', options: OPTIONS_AUTORITES_AVISEES, pleineLargeur: true },
+      // options : voir groupesAvecAutorites (selon la section de la fiche).
+      { cle: 'snosm_autorites_avisees', label: 'Autorités avisée(s)', type: 'tags', options: [], pleineLargeur: true },
       { cle: 'snosm_medias_informes', label: 'Médias informés', type: 'radio', options: OPTIONS_MEDIAS_INFORMES },
       { cle: 'snosm_avis_divers', label: 'Avis divers', type: 'texte-long', rows: 2 },
     ],
@@ -614,6 +615,14 @@ function groupesAvecReferentiels(groupes, referentiels) {
       if (c.cle === 'snosm_helicopteres') return { ...c, options: referentiels.helicopteres }
       return c
     }),
+  }))
+}
+
+/** Autorités avisées : la liste dépend de la section de la fiche (PGHM SAVOIE et CODIS 73 pour Albertville). */
+function groupesAvecAutorites(groupes, squadCode) {
+  return groupes.map((g) => ({
+    ...g,
+    champs: g.champs.map((c) => (c.cle === 'snosm_autorites_avisees' ? { ...c, options: optionsAutoritesAvisees(squadCode) } : c)),
   }))
 }
 
@@ -1391,7 +1400,7 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
 
         {sousOnglet === 'avis' &&
           (edition ? (
-            <BlocChamps groupes={GROUPES_AVIS} brouillon={brouillonFiche} majChamp={majChampFiche} secouristes={personnel} />
+            <BlocChamps groupes={groupesAvecAutorites(GROUPES_AVIS, fiche.squad_code)} brouillon={brouillonFiche} majChamp={majChampFiche} secouristes={personnel} />
           ) : (
             <LectureGroupes groupes={GROUPES_AVIS} fiche={fiche} />
           ))}

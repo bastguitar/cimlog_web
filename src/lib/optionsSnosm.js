@@ -145,6 +145,17 @@ const PREFECTURE_TAG_PAR_DEPARTEMENT = {
   '73': 'PREFECTURE SAVOIE',
 }
 
+// Autorités propres à une section (demande d'Albertville, 16/12/2026, ses trois postes CRS73, CRS73M et
+// CRS73C) : en plus de la liste commune ci-dessus, et cochées d'office pour celles du second tableau.
+const AUTORITES_EN_PLUS_PAR_GROUPE = { CRS73: ['PGHM SAVOIE', 'CODIS 73'] }
+const AUTORITES_DEFAUT_EN_PLUS_PAR_GROUPE = { CRS73: ['CORG'] }
+
+/** Choix proposés dans « Autorités avisée(s) » pour une fiche de cette section. */
+export function optionsAutoritesAvisees(squadCode) {
+  const enPlus = AUTORITES_EN_PLUS_PAR_GROUPE[groupeDe(squadCode)]
+  return enPlus ? [...OPTIONS_AUTORITES_AVISEES, ...enPlus] : OPTIONS_AUTORITES_AVISEES
+}
+
 /** Autorités avisées par défaut selon la section/le département — juste un point de départ, toujours modifiable. */
 export function autoritesAviseesDefaut(squadCode, county) {
   const region = REGION_PAR_GROUPE_AUTORITES[groupeDe(squadCode)] ?? null
@@ -159,6 +170,7 @@ export function autoritesAviseesDefaut(squadCode, county) {
     const prefecture = PREFECTURE_TAG_PAR_DEPARTEMENT[d]
     if (prefecture) tags.push(prefecture)
   }
+  tags.push(...(AUTORITES_DEFAUT_EN_PLUS_PAR_GROUPE[groupeDe(squadCode)] ?? []))
   return tags
 }
 
