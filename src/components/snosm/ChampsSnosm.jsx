@@ -776,15 +776,18 @@ export function ChampRadioTexte({ label, valeur, onChange, options, valeurTexte,
             </label>
           ))}
         </div>
-        {caseVisible && (
-          <input
-            type="text"
-            aria-label={inviteChoix ?? placeholderTexte ?? `Précision (${label.toLowerCase()})`}
-            placeholder={inviteChoix ?? placeholderTexte}
-            value={valeurTexte ?? ''}
-            onChange={(e) => onChangeTexte(e.target.value)}
-          />
-        )}
+        {/* Toujours rendue, seulement masquée : sa place reste réservée, la ligne ne bouge pas quand elle apparaît. */}
+        <input
+          type="text"
+          aria-label={inviteChoix ?? placeholderTexte ?? `Précision (${label.toLowerCase()})`}
+          placeholder={inviteChoix ?? placeholderTexte}
+          value={valeurTexte ?? ''}
+          onChange={(e) => onChangeTexte(e.target.value)}
+          className={caseVisible ? undefined : 'case-masquee-snosm'}
+          aria-hidden={!caseVisible || undefined}
+          tabIndex={caseVisible ? undefined : -1}
+          disabled={!caseVisible}
+        />
       </div>
     </div>
   )

@@ -2444,6 +2444,10 @@ main > * {
   min-width: 160px;
 }
 
+.ligne-radio-texte-snosm input[type='text'].case-masquee-snosm {
+  visibility: hidden;
+}
+
 .icone-avalanche-snosm {
   flex-shrink: 0;
   color: var(--text);
