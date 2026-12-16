@@ -11,7 +11,7 @@ const formatDateHeure = (iso) =>
  * Fiche d'une intervention, en fenêtre — partagée par le Registre (clic sur
  * une ligne) et la Carte IGN (clic sur un repère). Le corps est entièrement
  * porté par FicheSnosm : pas d'onglet "Infos"/"Victimes" séparé, les champs
- * déjà connus via Cim'Alerte sont fondus dans les groupes SNOSM
+ * déjà connus via Track'Alerte sont fondus dans les groupes SNOSM
  * correspondants (voir ce composant) — un seul endroit à consulter, pas de
  * double saisie ni d'information dupliquée sous deux formes.
  */

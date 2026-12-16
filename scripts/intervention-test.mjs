@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Crée (ou supprime) une intervention de test directement dans Grist — pour tester le formulaire
- * SNOSM/le TO en dev sans avoir à saisir une vraie intervention via Cim'Alerte ni remplir tous les
+ * SNOSM/le TO en dev sans avoir à saisir une vraie intervention via Track'Alerte ni remplir tous les
  * champs à la main. Marqueur de test : commune "TEST-DEV" — c'est le SEUL signal utilisé pour
  * identifier une intervention de test avant de la supprimer, jamais une plage d'EventId.
  *
  * ⚠ Une plage d'EventId "réservée" (900000000-999999999) a été utilisée un temps pour --nettoyer,
  * abandonnée après avoir trouvé DEUX vraies interventions historiques dans cette plage (les EventId
- * Cim'Alerte ne sont pas garantis >= 1000000000 comme supposé au départ) — --nettoyer aurait pu les
+ * Track'Alerte ne sont pas garantis >= 1000000000 comme supposé au départ) — --nettoyer aurait pu les
  * supprimer. La commune ne peut jamais coïncider avec une vraie intervention, contrairement à un
  * nombre : c'est le seul filtre utilisé maintenant, y compris pour --supprimer (garde-fou si jamais
  * un mauvais EventId est passé à la main).

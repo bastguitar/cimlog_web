@@ -6,10 +6,10 @@
  * Deux sources lues ensemble : `helicopter` (texte libre, seule source des
  * fiches importées de l'ancien logiciel — « DRAGON 38-1 », « Dragon 38-1,
  * Dragon 38-2 », « Dragon 38-1 et GMSP 26 »…) et `moyens_engages` (liste
- * Cim'Alerte jointe par « , » — c'est là seulement que figurent SDIS ou les
+ * Track'Alerte jointe par « , » — c'est là seulement que figurent SDIS ou les
  * équipes terrestres sur les fiches récentes, `helicopter` y étant vide).
  * Plus `snosm_helicopteres` (onglet SNOSM, 30/11/2026) : hélicoptère(s) complété(s) ou corrigé(s) à la
- * main sur la fiche — prioritaire sur les hélicoptères de Cim'Alerte (voir moyensDe).
+ * main sur la fiche — prioritaire sur les hélicoptères de Track'Alerte (voir moyensDe).
  */
 
 /** Clé de comparaison : sans accents, sans casse, espaces resserrés, « 38.1 » = « 38-1 », « CHOUCAS74 » = « Choucas 74 ». */
@@ -23,7 +23,7 @@ export const cleMoyen = (texte) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-// « Pas de moyens engagés » (ancien logiciel), « Aucun moyen engagé » (Cim'Alerte) : pas un moyen.
+// « Pas de moyens engagés » (ancien logiciel), « Aucun moyen engagé » (Track'Alerte) : pas un moyen.
 const CLES_SANS_MOYEN = new Set(['pas de moyens engages', 'pas de moyen engage', 'aucun moyen engage', 'aucun moyen'])
 // Saisi comme « moyen » dans l'ancien logiciel pour une régulation — c'en est une, pas un moyen.
 const CLES_REGULATION = new Set(['regulation'])
@@ -50,16 +50,16 @@ const estHelico = (m) => /^(?:dragon|choucas|yeti)\b/.test(cleMoyen(m))
  * Moyens réels (graphie d'origine), sans doublon (comparés par cleMoyen).
  *
  * Dès que l'onglet SNOSM a ses hélicoptères, ce sont eux qui comptent : ils remplacent les
- * hélicoptères venus de Cim'Alerte au lieu de s'y ajouter (02/12/2026, Savoie, n°396 de Modane :
+ * hélicoptères venus de Track'Alerte au lieu de s'y ajouter (02/12/2026, Savoie, n°396 de Modane :
  * « Choucas 73 » saisi à la prise d'alerte, corrigé en Choucas 74 dans le SNOSM — le Registre et
  * les stats des régulations comptaient encore le Choucas 73). Les autres moyens (SDIS, équipes
  * terrestres…) restent.
  */
 export function moyensDe(s) {
   const snosm = decouper(s.snosm_helicopteres)
-  const cimAlerte = [...decouper(s.helicopter), ...decouper(s.moyens_engages)]
+  const trackAlerte = [...decouper(s.helicopter), ...decouper(s.moyens_engages)]
   const vus = new Map()
-  for (const m of [...snosm, ...(snosm.length > 0 ? cimAlerte.filter((m) => !estHelico(m)) : cimAlerte)]) {
+  for (const m of [...snosm, ...(snosm.length > 0 ? trackAlerte.filter((m) => !estHelico(m)) : trackAlerte)]) {
     const cle = cleMoyen(m)
     if (!cle || CLES_SANS_MOYEN.has(cle) || CLES_REGULATION.has(cle)) continue
     if (!vus.has(cle)) vus.set(cle, m)
@@ -70,7 +70,7 @@ export function moyensDe(s) {
 export const estSansMoyen = (s) => moyensDe(s).length === 0
 
 /**
- * Régulation alerte : drapeau Cim'Alerte (clôture sans aucun statut), ou « Régulation » saisi comme
+ * Régulation alerte : drapeau Track'Alerte (clôture sans aucun statut), ou « Régulation » saisi comme
  * moyen, ou — fiches de l'ancien logiciel — « Pas de moyens engagés » pour seul moyen : c'était sa
  * façon de noter une régulation (30/11/2026, demandé, aligné sur Track'Alerte, src/lib/moyens.js).
  */

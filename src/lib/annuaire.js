@@ -6,12 +6,12 @@
  * propre outil.
  *
  * Depuis le 18/10/2026, les LECTURES passent par un miroir restreint sur la
- * base partagée avec alerte_secours_web (`annuaire_personnel`/
+ * base partagée avec track-alerte (`annuaire_personnel`/
  * `annuaire_sections_externes`), synchronisé une fois par jour
  * (`synchroniser_annuaire_personnel`, `postgres_fdw` + `pg_cron`) — l'autre
  * projet est sur un abonnement gratuit, plus fragile que celui-ci, et les
  * effectifs changent moins de 3 fois par an : un miroir quotidien suffit
- * largement, voir alerte_secours_web/src/lib/annuaire.js pour le détail
+ * largement, voir track-alerte/src/lib/annuaire.js pour le détail
  * complet (mise en place identique ici).
  *
  * ⚠ Le miroir ne contient QUE id / nom / prénom / type_personnel /

@@ -2,9 +2,9 @@
 --  Politique de conservation des données personnelles — Track'Log.
 --
 --  Décidée avec l'utilisateur (24-25/09/2026), dans le cadre du dossier
---  d'homologation administrative partagé avec Cim'Alerte. Logique
---  différente de Cim'Alerte (voir sql/purge_identites.sql côté
---  alerte_secours_web, purge en DEUX temps : 1 an puis 10 ans) : les
+--  d'homologation administrative partagé avec Track'Alerte. Logique
+--  différente de Track'Alerte (voir sql/purge_identites.sql côté
+--  track-alerte, purge en DEUX temps : 1 an puis 10 ans) : les
 --  interventions closes vivent déjà sur Grist, la « zone sécurisée » du
 --  Ministère de l'Intérieur — moins de pression pour effacer vite, seule
 --  une conservation trop longue reste à borner. Track'Log fait donc tout en
@@ -24,13 +24,13 @@
 --
 --  ⚠ Rédacteur/Signataire/Directeur d'enquête ne sont PAS effacés : ce
 --  sont des membres du personnel CRS en service, pas des personnes
---  secourues — même logique que Cim'Alerte qui ne purge jamais la liste
+--  secourues — même logique que Track'Alerte qui ne purge jamais la liste
 --  des secouristes engagés. Liste exacte des colonnes Grist concernées :
 --  voir COLONNES_VICTIME_A_ANONYMISER / COLONNES_INTERVENTION_A_ANONYMISER
 --  dans supabase/functions/grist/index.ts (source de vérité unique, cette
 --  requête Postgres ne fait que déclencher le job, pas la liste elle-même).
 --
---  MÉCANISME : contrairement à Cim'Alerte, ni pg_cron seul ni un accès
+--  MÉCANISME : contrairement à Track'Alerte, ni pg_cron seul ni un accès
 --  direct à une base ne s'appliquent à Grist (c'est une API HTTP externe,
 --  pas une table Postgres) — le travail réel est fait par une action
 --  dédiée de l'Edge Function `grist` (anonymiserAnciennes), déclenchée ICI
@@ -101,7 +101,7 @@ END $$;
 --   SELECT anonymiser_grist_apres_10_ans();
 
 -- Volontairement PAS planifié — décommenter une fois le test manuel ci-dessus confirmé bon.
--- Une fois par jour, décalé de l'heure ronde (même logique que purge-identites côté Cim'Alerte).
+-- Une fois par jour, décalé de l'heure ronde (même logique que purge-identites côté Track'Alerte).
 --   SELECT cron.schedule('anonymiser-grist-10-ans', '37 3 * * *', 'SELECT anonymiser_grist_apres_10_ans()');
 
 COMMIT;

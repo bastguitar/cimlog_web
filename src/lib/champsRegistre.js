@@ -18,7 +18,7 @@ const blessuresSnosmDe = (v) =>
     .filter(Boolean)
     .join(' — ')
 
-// Par victime : les blessures Cim'Alerte, sinon celles de l'onglet Impliqué (30/11/2026 — la colonne
+// Par victime : les blessures Track'Alerte, sinon celles de l'onglet Impliqué (30/11/2026 — la colonne
 // restait vide quand seules les blessures SNOSM étaient remplies).
 export const pathologiesDe = (s) =>
   (s.victimes ?? []).map((v) => v.pathologie || blessuresSnosmDe(v)).filter(Boolean).join(', ')
@@ -41,9 +41,9 @@ export const origineDe = (s) =>
 // médicalisé ou non n'a pas de sens.
 export const avecMoyenEngage = (s) => !estSansMoyen(s) && !estRegulation(s)
 
-// Cim'Alerte ne remplit plus accident_type (octobre 2026) : le motif est désormais saisi par victime
+// Track'Alerte ne remplit plus accident_type (octobre 2026) : le motif est désormais saisi par victime
 // (victimes.circonstances). On garde accident_type pour les fiches plus anciennes qui le portent.
-// Par victime, la circonstance SNOSM (onglet Impliqué) prend le relais quand Cim'Alerte n'en a pas (30/11/2026).
+// Par victime, la circonstance SNOSM (onglet Impliqué) prend le relais quand Track'Alerte n'en a pas (30/11/2026).
 export const motifDe = (s) =>
   s.accident_type ||
   [
@@ -58,7 +58,7 @@ export const motifDe = (s) =>
 export const activiteDe = (s) => remplacerAutre(s.activity, s.snosm_activite_autre)
 
 // Médicalisation : celle de la fiche SNOSM quand elle est renseignée (corrigée à la main, part sur le
-// TO), sinon celle de Cim'Alerte (30/11/2026).
+// TO), sinon celle de Track'Alerte (30/11/2026).
 export const estMedicalise = (s) => (s.snosm_medicalisation ? s.snosm_medicalisation === 'Oui' : Boolean(s.is_med))
 
 /** « RÉGULATION », « MED », « NON MED » ou null — même règle que les pastilles de la colonne Moyen. */

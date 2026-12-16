@@ -15,7 +15,7 @@
 --  vides aussi dans Supabase. Grist : actionNum 4244.
 --
 --  EN 4 ÉTAPES, à coller UNE PAR UNE dans l'éditeur SQL Supabase (projet
---  Cim'Alerte). pg_net est asynchrone : la réponse de l'étape 1 n'est
+--  Track'Alerte). pg_net est asynchrone : la réponse de l'étape 1 n'est
 --  lisible qu'après quelques secondes.
 -- =====================================================================
 

@@ -1,6 +1,6 @@
 /**
  * Coordonnées GPS en degrés décimaux « lat, lon » (6 décimales ≈ 10 cm), format envoyé au SNOSM
- * (colonne gps, varchar(50) chez Lars) et affiché sur le TO. Cim'Alerte pousse déjà du décimal
+ * (colonne gps, varchar(50) chez Lars) et affiché sur le TO. Track'Alerte pousse déjà du décimal
  * (CoordonneesGPS = "lat, lon") mais avec toute la précision du float ; un agent peut aussi coller
  * des degrés/minutes/secondes (45°40'12.3"N 6°23'45"E) ou des degrés/minutes décimales — tout est
  * ramené au même format. Même logique que gpsDecimal() dans supabase/functions/grist/index.ts.
@@ -9,7 +9,7 @@
 export function gpsDecimal(brut) {
   const texte = String(brut ?? '').trim()
   if (!texte) return null
-  // Cas courant (Cim'Alerte) : deux nombres décimaux séparés par une virgule, un point-virgule ou un espace.
+  // Cas courant (Track'Alerte) : deux nombres décimaux séparés par une virgule, un point-virgule ou un espace.
   const simple = texte.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/)
   if (simple) {
     const [lat, lon] = [Number(simple[1]), Number(simple[2])]

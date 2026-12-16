@@ -279,9 +279,9 @@ export function ChampListe({ label, valeur, onChange, options, pleineLargeur }) 
 }
 
 /**
- * Champ Cim'Alerte réutilisé tel quel (pas un vocabulaire SNOSM) : tant
+ * Champ Track'Alerte réutilisé tel quel (pas un vocabulaire SNOSM) : tant
  * qu'il est vide — alerte mal renseignée à la prise d'appel — propose le
- * menu déroulant Cim'Alerte pour le compléter correctement ici. Dès qu'une
+ * menu déroulant Track'Alerte pour le compléter correctement ici. Dès qu'une
  * valeur existe, redevient un texte libre normal : pas de valeur déjà
  * saisie à forcer dans une liste qui pourrait ne pas la contenir mot pour mot.
  */
@@ -290,7 +290,7 @@ export function ChampListeOuTexte({ label, valeur, onChange, options }) {
   return <ChampListe label={label} valeur={valeur} onChange={onChange} options={options} />
 }
 
-/** Affichage seul (ex. l'heure d'alerte Cim'Alerte, à côté de Départ/Sur les lieux/Fin d'opération) — rien à corriger ici. */
+/** Affichage seul (ex. l'heure d'alerte Track'Alerte, à côté de Départ/Sur les lieux/Fin d'opération) — rien à corriger ici. */
 export function ChampLecture({ label, valeur }) {
   return (
     <div className="detail-fiche-edition">

@@ -1,9 +1,9 @@
 /**
  * Fonds de carte IGN (Géoplateforme) — repris de
- * alerte_secours_web/src/lib/basemaps.js, réduit aux deux fonds (Track'Log
+ * track-alerte/src/lib/basemaps.js, réduit aux deux fonds (Track'Log
  * n'a pas besoin des surcouches opérationnelles de la prise d'alerte :
  * pentes, pistes, obstacles, aéronefs… celles-ci restent propres à
- * alerte_secours_web).
+ * track-alerte).
  *
  * SCAN25 est une couche protégée : elle exige la clé. Les orthophotos sont
  * publiques et n'en demandent aucune.

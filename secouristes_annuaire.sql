@@ -8,7 +8,7 @@
 --  `effectifs_mc.secouriste_id` doit donc porter l'identifiant DE CET
 --  ANNUAIRE (un uuid), pas celui de `ref_secouristes` (un bigint) — même
 --  choix que `intervenants.secouriste_id` et `matricules_secouristes.
---  secouriste_id` côté alerte_secours_web : pas de clé étrangère, l'annuaire
+--  secouriste_id` côté track-alerte : pas de clé étrangère, l'annuaire
 --  vit dans un autre projet Supabase.
 -- =====================================================================
 

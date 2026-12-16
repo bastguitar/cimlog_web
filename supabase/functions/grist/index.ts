@@ -3,14 +3,14 @@
  * clôturées, sans jamais exposer la clé API Grist au navigateur.
  *
  * Track'Log va bientôt tourner sur un réseau administratif fermé, sans accès
- * direct à la base Cim'Alerte : les interventions closes sont donc lues
+ * direct à la base Track'Alerte : les interventions closes sont donc lues
  * depuis Grist (alimenté par pousser_intervention_grist, voir
- * grist_synchronisation*.sql côté alerte_secours_web), jamais directement
+ * grist_synchronisation*.sql côté track-alerte), jamais directement
  * depuis `events`/`victimes`.
  *
- * Portée par section : mêmes garde-fous que cimlog_evenements/cimlog_victimes
+ * Portée par section : mêmes garde-fous que tracklog_evenements/tracklog_victimes
  * (voir sections_lecture_region.sql, cimlog_web). La RPC
- * cimlog_squad_codes_region() est appelée ICI, côté serveur, avec le jeton du
+ * tracklog_squad_codes_region() est appelée ICI, côté serveur, avec le jeton du
  * poste appelant (jamais avec le service_role) — jamais confiée au client.
  * Les squadCodes demandés sont toujours filtrés contre elle : un poste ne
  * peut donc jamais lire (ni modifier) une section hors de sa région, quel que
@@ -354,7 +354,7 @@ function versEvenementApp(
     created_at: alerteLe,
     alert_at: alerteLe,
     alert_origin: f.OrigineAlerte,
-    // Statuts terrain horodatés (main courante Cim'Alerte, premier DEPART/ASL/FIN de l'intervention) — lecture seule, jamais réécrits d'ici.
+    // Statuts terrain horodatés (main courante Track'Alerte, premier DEPART/ASL/FIN de l'intervention) — lecture seule, jamais réécrits d'ici.
     depart_le: depuisGrist(f.DepartLe, 'datetime'),
     arrivee_le: depuisGrist(f.ArriveeLe, 'datetime'),
     fin_le: depuisGrist(f.FinLe, 'datetime'),
@@ -387,12 +387,12 @@ function versEvenementApp(
     support_units: f.SupportUnits,
     type_intervention: f.TypeOperation,
     moyens_engages: f.MoyensEngages,
-    // Régulation alerte : fiche Cim'Alerte clôturée sans aucun statut envoyé (aucun moyen CRS
+    // Régulation alerte : fiche Track'Alerte clôturée sans aucun statut envoyé (aucun moyen CRS
     // engagé) — poussé par pousser_intervention_grist (regulation_grist.sql côté Track'Alerte).
     regulation: depuisGrist(f.Regulation, 'bool'),
     recherche_personne: f.RecherchePersonne,
     personne_recherchee_nom: f.PersonneRechercheeNom,
-    // Renseignés par Cim'Alerte seulement sur le premier secours clôturé de la journée pour cette
+    // Renseignés par Track'Alerte seulement sur le premier secours clôturé de la journée pour cette
     // section (les suivants du même jour les laissent vides exprès) — voir cosTelephonisteDuJour
     // pour retrouver la valeur du jour quand elle est vide sur CETTE intervention précise.
     cos_du_jour: f.CosDuJour || null,
@@ -420,17 +420,17 @@ function versVictimeApp(f: Record<string, unknown>) {
     nationalite: f.Nationalite,
     telephone: f.Telephone,
     statut_personne: f.StatutPersonne,
-    // Calculées à l'échelle de l'intervention côté Cim'Alerte (pas par victime) — même valeur sur
+    // Calculées à l'échelle de l'intervention côté Track'Alerte (pas par victime) — même valeur sur
     // toutes les lignes Victimes d'une fiche à plusieurs victimes. Correct dans l'immense majorité
     // des cas (une seule victime) ; à corriger à la main si plusieurs victimes d'une même
     // intervention sont parties vers des destinations différentes.
-    destination_cim_alerte: f.Destination || null,
+    destination_track_alerte: f.Destination || null,
     depose_le: depuisGrist(f.DeposeLe, 'datetime'),
-    adresse_cim_alerte: f.Adresse || null,
-    lieu_naissance_cim_alerte: f.LieuNaissance || null,
-    commune_cim_alerte: f.Commune || null,
-    code_postal_cim_alerte: f.CodePostal || null,
-    profession_cim_alerte: f.Profession || null,
+    adresse_track_alerte: f.Adresse || null,
+    lieu_naissance_track_alerte: f.LieuNaissance || null,
+    commune_track_alerte: f.Commune || null,
+    code_postal_track_alerte: f.CodePostal || null,
+    profession_track_alerte: f.Profession || null,
   }
   for (const [appKey, gristCol, type] of CHAMPS_SNOSM_VICTIME) base[appKey] = depuisGrist(f[gristCol], type)
   return base
@@ -493,7 +493,7 @@ async function listerEvenements(
       args
     ),
     // Juste les noms et rôles de l'effectif CRS engagé saisi dans l'onglet SNOSM (30/11/2026) : la
-    // colonne Équipe du Registre restait vide quand Cim'Alerte n'avait pas d'équipe (Secouristes)
+    // colonne Équipe du Registre restait vide quand Track'Alerte n'avait pas d'équipe (Secouristes)
     // alors que la fiche en montrait une. Le reste de l'effectif (horaires) reste réservé à la fiche.
     requeteGrist(
       docId,
@@ -501,7 +501,7 @@ async function listerEvenements(
       `select e.EventId, e.Personne, e.Role from EffectifsEngages e join Interventions i on i.EventId = e.EventId where i.Section in (${placeholders})${filtre} order by e.id`,
       args
     ).catch((e) => {
-      // Complément d'affichage seulement : en cas d'échec, le Registre se charge quand même (équipe Cim'Alerte seule).
+      // Complément d'affichage seulement : en cas d'échec, le Registre se charge quand même (équipe Track'Alerte seule).
       console.error('Effectif engagé non chargé pour le Registre :', e)
       return []
     }),
@@ -516,7 +516,7 @@ async function listerEvenements(
   // (PERMANENCIER, So RADIO, ASTREINTE COS, Téléphoniste avec ou sans accent…) : on écarte tout ce qui
   // ressemble à un poste de commandement ou de transmissions, sans tenir compte des accents ni de la
   // casse ; le reste (Secouriste, vide…) est sur le terrain. Les écartés sont renvoyés à part, pour les
-  // retirer aussi de l'équipe Cim'Alerte s'ils y figurent.
+  // retirer aussi de l'équipe Track'Alerte s'ils y figurent.
   const surLeTerrain = (e: { role: string }) =>
     !/\b(cos|telephoniste|permanencier|radio)\b/.test(
       e.role.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -578,7 +578,7 @@ const CHAMPS_MODIFIABLES_INTERVENTION: Record<string, [string, TypeChamp]> = {
 }
 for (const [appKey, gristCol, type] of CHAMPS_SNOSM_INTERVENTION) CHAMPS_MODIFIABLES_INTERVENTION[appKey] = [gristCol, type]
 
-// nom/prenom/date_naissance/sexe/nationalite/telephone/age : connus via Cim'Alerte mais désormais
+// nom/prenom/date_naissance/sexe/nationalite/telephone/age : connus via Track'Alerte mais désormais
 // modifiables aussi depuis l'onglet Impliqué (décision utilisateur — corrige une saisie erronée à
 // la prise d'appel). Volontairement PAS pathologie/circonstances/cinetique/douleur, retirés de cet
 // onglet (redondants avec Circonstances SNOSM et le compte-rendu généré automatiquement).
@@ -683,7 +683,7 @@ async function updateVictime(
   await patchGrist(docId, apiKey, 'Victimes', victimeId, champs)
 }
 
-/** Ajoute un impliqué saisi à la main (pas connu de Cim'Alerte) — champs vides, tous modifiables ensuite comme n'importe quelle victime. */
+/** Ajoute un impliqué saisi à la main (pas connu de Track'Alerte) — champs vides, tous modifiables ensuite comme n'importe quelle victime. */
 async function ajouterVictime(docId: string, apiKey: string, squadCodes: string[], eventId: number) {
   await verifierEcritureAutorisee(docId, apiKey, squadCodes, eventId)
   const existantes = await requeteGrist(docId, apiKey, `select NumeroVictime from Victimes where EventId = ?`, [eventId])
@@ -737,10 +737,10 @@ async function supprimerEffectif(docId: string, apiKey: string, squadCodes: stri
 }
 
 /**
- * Référentiels hélicoptères/activités — poussés automatiquement par Cim'Alerte
+ * Référentiels hélicoptères/activités — poussés automatiquement par Track'Alerte
  * (déclencheur Postgres sur ref_helico/ref_activites + fonction Edge dédiée,
- * voir pousser_referentiel.js côté alerte_secours_web) dans ReferentielHelicos/
- * ReferentielActivites. Cim'Alerte fait foi : Track'Log ne garde plus aucune copie
+ * voir pousser_referentiel.js côté track-alerte) dans ReferentielHelicos/
+ * ReferentielActivites. Track'Alerte fait foi : Track'Log ne garde plus aucune copie
  * en dur de ces deux listes, juste ce miroir, filtré sur les lignes actives et
  * trié dans l'ordre attendu par l'appli d'origine.
  */
@@ -759,7 +759,7 @@ async function listerReferentiels(docId: string, apiKey: string) {
  * Grade (rang police) de chaque secouriste, pour préfixer son nom partout où il est proposé/inscrit
  * (Effectif CRS engagé, Rédacteur, Signataire, Directeur d'enquête — décision utilisateur,
  * 02/10/2026). Posé sur `matricules_secouristes` (voir sql/grade_secouristes.sql côté
- * alerte_secours_web), PAS l'annuaire (projet Supabase séparé) — cette table n'a aucune politique
+ * track-alerte), PAS l'annuaire (projet Supabase séparé) — cette table n'a aucune politique
  * RLS (accès normalement réservé à la fonction Edge connexion_matricule), lue ici via le
  * service_role comme pour reglages_techniques. On ne renvoie QUE secouriste_id/grade — jamais le
  * matricule lui-même ni les autres colonnes de cette table.
@@ -778,7 +778,7 @@ async function chargerGrades() {
 // Tables de référence recopiées dans Grist (demandé le 16/12/2026) — pour que Track'Log puisse
 // quitter Supabase (projet d'hébergement sur l'intranet police) en n'y laissant que
 // l'identification : postes, destinations d'évacuation, annuaire + grades, effectifs de
-// permanence. Supabase reste la SOURCE (Cim'Alerte et le national matériel les écrivent) ; les
+// permanence. Supabase reste la SOURCE (Track'Alerte et le national matériel les écrivent) ; les
 // tables Ref* de Grist ne sont qu'un miroir, réécrit par synchroniserReferentiels (job planifié,
 // voir sql/referentiels_grist.sql) et lu par lireTablesReference / effectifsDuJourGrist. Ne jamais
 // les modifier à la main dans Grist : la synchro suivante écraserait la modification.
@@ -867,7 +867,7 @@ const REFERENTIELS: ConfigReferentiel[] = [
     },
   },
   {
-    // Effectifs de permanence (main courante de Cim'Alerte) des 400 derniers jours : Track'Log ne
+    // Effectifs de permanence (main courante de Track'Alerte) des 400 derniers jours : Track'Log ne
     // s'en sert que pour proposer l'effectif du jour d'une fiche, remplie au plus tard quelques
     // semaines après. Jour en texte « AAAA-MM-JJ » : pas de fuseau horaire à interpréter.
     table: 'RefEffectifsPermanence',
@@ -1030,14 +1030,14 @@ async function effectifsDuJourGrist(docId: string, apiKey: string, section: stri
 }
 
 /**
- * COS/Téléphoniste du jour pour une section — Cim'Alerte ne remplit CosDuJour/TelephonisteDuJour
+ * COS/Téléphoniste du jour pour une section — Track'Alerte ne remplit CosDuJour/TelephonisteDuJour
  * QUE sur le premier secours clôturé de la journée pour cette section (les suivants du même jour
  * les laissent vides exprès, pour ne pas répéter la même valeur sur chaque ligne). Utilisé quand
  * l'intervention consultée n'est pas la première du jour : on va chercher la ligne la plus
  * ancienne du jour pour cette section, `Section` déjà vérifiée contre `squadCodes` par l'appelant.
  */
 async function cosTelephonisteDuJour(docId: string, apiKey: string, section: string, debut: number, fin: number) {
-  // "is not null" ne suffit pas : Cim'Alerte pousse une CHAÎNE VIDE (pas un vrai NULL) sur les
+  // "is not null" ne suffit pas : Track'Alerte pousse une CHAÎNE VIDE (pas un vrai NULL) sur les
   // interventions qui ne sont pas la première du jour — sans l'exclure explicitement, la ligne
   // vide (souvent plus proche dans le tri) gagnait sur la vraie valeur (bug trouvé en testant
   // avant déploiement, jamais vu par l'utilisateur).
@@ -1052,8 +1052,8 @@ async function cosTelephonisteDuJour(docId: string, apiKey: string, section: str
 
 /**
  * Politique de conservation des données personnelles — Track'Log (décidée avec l'utilisateur,
- * 24-25/09/2026, dossier d'homologation). Contrairement à Cim'Alerte (purge en deux temps : 1 an
- * puis 10 ans — voir sql/purge_identites.sql côté alerte_secours_web), un seul passage à 10 ans ici :
+ * 24-25/09/2026, dossier d'homologation). Contrairement à Track'Alerte (purge en deux temps : 1 an
+ * puis 10 ans — voir sql/purge_identites.sql côté track-alerte), un seul passage à 10 ans ici :
  * les données vivent déjà sur le réseau sécurisé du Ministère (Grist), moins de pression pour agir
  * vite, seule une conservation trop longue reste à borner.
  *
@@ -1068,7 +1068,7 @@ async function cosTelephonisteDuJour(docId: string, apiKey: string, section: str
  *
  * ⚠ Rédacteur/Signataire/Directeur d'enquête/Médecin engagé (SnosmRedacteur/SnosmSignataire/
  * SnosmDirecteurEnquete/SnosmMedecin) NE SONT PAS effacés : ce sont des membres du personnel CRS (ou
- * du médecin engagé) en service, pas des personnes secourues — même logique que Cim'Alerte, qui ne
+ * du médecin engagé) en service, pas des personnes secourues — même logique que Track'Alerte, qui ne
  * purge jamais la liste des secouristes engagés. À confirmer avec l'utilisateur si ce n'est pas ce
  * qui est attendu.
  */
@@ -1269,7 +1269,7 @@ const CRS_NATURE_ACTIVITES: Array<[number, string]> = [
   [48, 'VEHICULE A MOTEUR'], [49, 'VELO DE ROUTE'], [50, 'VIA-FERRATA / VIA CORDATA'], [51, 'VTT CROSS COUNTRY'],
   [52, 'VTT DH/ENDURO'], [53, 'WINGSUIT'], [54, 'AUTRE :'], [55, 'RAFTING'],
 ]
-// ReferentielActivites (Cim'Alerte/Track'Alerte, vérifié en direct sur Grist le 20/10/2026) porte
+// ReferentielActivites (Track'Alerte/Track'Alerte, vérifié en direct sur Grist le 20/10/2026) porte
 // "Cycles (autres)" au pluriel, Lars "CYCLE (AUTRES)" au singulier.
 const ALIAS_NATURE_ACTIVITE: Record<string, number> = { 'CYCLES AUTRES': 16 }
 
@@ -2119,7 +2119,7 @@ Deno.serve(async (requete) => {
 
     // Job planifié (pg_cron -> net.http_post), jamais une session de poste : pas de notion de
     // section/région ici (l'anonymisation s'applique à toutes les interventions), donc authentifié
-    // par un secret dédié plutôt que par cimlog_squad_codes_region() — vérifié AVANT tout le reste.
+    // par un secret dédié plutôt que par tracklog_squad_codes_region() — vérifié AVANT tout le reste.
     if (action === 'anonymiserAnciennes') {
       await verifierSecretCron(requete)
       const { docId, apiKey } = await lireCleGrist()
@@ -2148,7 +2148,7 @@ Deno.serve(async (requete) => {
     const auth = requete.headers.get('Authorization') ?? ''
     const commeAppelant = createClient(url, anonKey, { global: { headers: { Authorization: auth } } })
 
-    const { data: codesRegion, error: erreurRegion } = await commeAppelant.rpc('cimlog_squad_codes_region')
+    const { data: codesRegion, error: erreurRegion } = await commeAppelant.rpc('tracklog_squad_codes_region')
     if (erreurRegion) throw new ErreurHttp(401, 'Poste non identifié.')
 
     // Tables de référence (miroir Grist, voir synchroniserReferentiels) : tout poste identifié les
@@ -2156,7 +2156,7 @@ Deno.serve(async (requete) => {
     // fournir. Toujours le vrai document, jamais celui de formation.
     if (action === 'tablesReference') {
       // Un appel avec la seule clé publique (sans session de poste) ne lève pas d'erreur sur
-      // cimlog_squad_codes_region : il obtient une liste VIDE. Il faut donc l'exiger non vide.
+      // tracklog_squad_codes_region : il obtient une liste VIDE. Il faut donc l'exiger non vide.
       if ((codesRegion ?? []).length === 0) throw new ErreurHttp(401, 'Poste non identifié.')
       const { docId, apiKey } = await lireCleGrist()
       const tables = await lireTablesReference(docId, apiKey)

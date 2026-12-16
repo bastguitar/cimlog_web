@@ -353,13 +353,13 @@ function avecPreremplissages(fiche) {
   f.victimes = (fiche.victimes ?? []).map((victime) => {
     const v = { ...victime }
     if (!v.snosm_statut) v.snosm_statut = snosmStatutDepuis(v.statut_personne)
-    if (!v.snosm_destination) v.snosm_destination = v.destination_cim_alerte || null
+    if (!v.snosm_destination) v.snosm_destination = v.destination_track_alerte || null
     if (!v.snosm_fin_prise_en_charge_le) v.snosm_fin_prise_en_charge_le = v.depose_le || null
-    if (!v.snosm_demeurant) v.snosm_demeurant = v.adresse_cim_alerte || null
-    if (!v.snosm_code_postal) v.snosm_code_postal = v.code_postal_cim_alerte || null
-    if (!v.snosm_lieu_naissance) v.snosm_lieu_naissance = v.lieu_naissance_cim_alerte || null
-    if (!v.snosm_commune) v.snosm_commune = v.commune_cim_alerte || null
-    if (!v.snosm_profession) v.snosm_profession = v.profession_cim_alerte || null
+    if (!v.snosm_demeurant) v.snosm_demeurant = v.adresse_track_alerte || null
+    if (!v.snosm_code_postal) v.snosm_code_postal = v.code_postal_track_alerte || null
+    if (!v.snosm_lieu_naissance) v.snosm_lieu_naissance = v.lieu_naissance_track_alerte || null
+    if (!v.snosm_commune) v.snosm_commune = v.commune_track_alerte || null
+    if (!v.snosm_profession) v.snosm_profession = v.profession_track_alerte || null
     if (!v.snosm_pays) v.snosm_pays = 'France'
     if (v.sexe) v.sexe = sexeDepuis(v.sexe) ?? v.sexe
     return v
@@ -485,7 +485,7 @@ export function construireModeleTO(ficheBrute, { sectionNom, formation = false }
           .join(' — ') || null,
       destination: v.snosm_destination,
       // Heure de dépose (Heure fin de prise en charge, onglet Impliqué — préremplie depuis la dépose
-      // Cim'Alerte), affichée à côté de la destination (décision utilisateur, 21/11/2026).
+      // Track'Alerte), affichée à côté de la destination (décision utilisateur, 21/11/2026).
       heureDepose: formatDateHeureFinService(v.snosm_fin_prise_en_charge_le || v.depose_le),
     })),
     judiciaire: {

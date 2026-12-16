@@ -13,7 +13,7 @@
 --      même horodatage.
 --
 --  `p_horodatage` est optionnel et par défaut NULL (= maintenant), pour que
---  les appels existants d'alerte_secours_web (3 arguments) continuent de
+--  les appels existants d'track-alerte (3 arguments) continuent de
 --  fonctionner sans rien changer de leur côté.
 -- =====================================================================
 

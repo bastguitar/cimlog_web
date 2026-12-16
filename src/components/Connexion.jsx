@@ -3,7 +3,7 @@ import { connecter, postesDeConnexion } from '../lib/session'
 import ConnexionDirection from './ConnexionDirection'
 
 /**
- * Écran de connexion — mêmes comptes de poste que alerte_secours_web.
+ * Écran de connexion — mêmes comptes de poste que track-alerte.
  *
  * `erreurInitiale` : la connexion automatique par lien (voir App.jsx) a
  * échoué avant même d'arriver ici — jeton expiré, par exemple. On retombe

@@ -10,7 +10,7 @@ if (!url || !anonKey) {
   )
 }
 
-// Même projet Supabase que alerte_secours_web : mêmes valeurs de .env,
+// Même projet Supabase que track-alerte : mêmes valeurs de .env,
 // pour lire la même base de secours (events, messages, bilans_terrain…).
 export const supabase = createClient(url, anonKey, {
   auth: {

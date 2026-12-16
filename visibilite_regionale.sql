@@ -2,16 +2,16 @@
 --  RETIRÉ — cette policy RLS élargissait la lecture d'events/messages/
 --  victimes à toute une région (CRS Alpes / CRS Pyrénées), pensée pour
 --  Track'Log. Problème : RLS s'applique au rôle Postgres, pas à
---  l'application — Cim'Alerte (prise d'alerte en direct) partage les
+--  l'application — Track'Alerte (prise d'alerte en direct) partage les
 --  mêmes comptes par section et se retrouvait donc, elle aussi, à
 --  laisser une section voir les interventions d'une autre section de sa
---  région. Jamais voulu pour Cim'Alerte : chaque section n'y gère que la
+--  région. Jamais voulu pour Track'Alerte : chaque section n'y gère que la
 --  sienne.
 --
 --  Remplacé par sections_lecture_region.sql : la visibilité élargie passe
 --  désormais par des fonctions RPC dédiées, appelées uniquement par
 --  Track'Log — les policies RLS de base (auth_rls.sql) restent strictement
---  inchangées, donc Cim'Alerte n'est plus concerné.
+--  inchangées, donc Track'Alerte n'est plus concerné.
 --
 --  Script exécuté pour annuler ce qui suit :
 --

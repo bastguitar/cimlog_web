@@ -13,7 +13,7 @@ export function formatIdentiteVictime(v) {
   return [nom, naissance, v.telephone].filter(Boolean).join(', ')
 }
 
-/** Nom de commune sans le code postal accolé (« Village - 38380 » -> « Village »), tel que saisi côté Cim'Alerte. */
+/** Nom de commune sans le code postal accolé (« Village - 38380 » -> « Village »), tel que saisi côté Track'Alerte. */
 export function sansCodePostal(com) {
   return (com ?? '').replace(/\s*-\s*\d{5}\s*$/, '')
 }
@@ -22,9 +22,9 @@ export function sansCodePostal(com) {
  * Juste le nom de famille d'un équipier, sans le prénom ni la section entre
  * parenthèses (« TARNOWKA Serge (BRIANCON) » -> « TARNOWKA ») — repose sur la
  * convention NOM (majuscules) Prénom (Section) déjà utilisée côté
- * Cim'Alerte : les mots en tête entièrement en majuscules forment le nom.
+ * Track'Alerte : les mots en tête entièrement en majuscules forment le nom.
  */
-/** « NOM Prénom (UNITE) » -> « NOM Prénom » — Cim'Alerte enregistre un même équipier avec ou sans son unité selon les fiches. */
+/** « NOM Prénom (UNITE) » -> « NOM Prénom » — Track'Alerte enregistre un même équipier avec ou sans son unité selon les fiches. */
 export function sansUnite(equipier) {
   return (equipier ?? '').split(' (')[0].replace(/\s+/g, ' ').trim()
 }
@@ -58,9 +58,9 @@ const GRADE_EN_TETE = /^(?:Cdt|Cne|BM|BC|Gpx stagiaire|Gpx|PA)\s+/
 
 /**
  * Noms de famille de l'équipe pour la colonne « Équipe » du Registre (30/11/2026) : seulement ceux
- * allés sur le terrain — l'équipe Cim'Alerte (`team`) puis l'effectif SNOSM au rôle Secouriste ou
+ * allés sur le terrain — l'équipe Track'Alerte (`team`) puis l'effectif SNOSM au rôle Secouriste ou
  * sans rôle (`equipe_snosm`, sans le grade), sans doublon. Un COS ou téléphoniste de l'effectif SNOSM
- * (`equipe_hors_terrain`), ou le médecin engagé, est retiré même s'il figure dans l'équipe Cim'Alerte
+ * (`equipe_hors_terrain`), ou le médecin engagé, est retiré même s'il figure dans l'équipe Track'Alerte
  * — sauf s'il a aussi une ligne Secouriste. Noms uniformisés : majuscules sans accents.
  */
 export function equipeDe(s) {
@@ -130,8 +130,8 @@ export async function listerPeriode(debut, fin, codesRequete) {
 
 /**
  * Fiche d'une intervention — tout ce qui a été saisi à la prise d'alerte
- * côté Cim'Alerte, plus les victimes. Pas les relevés terrain successifs ni
- * les photos (voir ResumeSecours.jsx côté alerte_secours_web pour la fiche
+ * côté Track'Alerte, plus les victimes. Pas les relevés terrain successifs ni
+ * les photos (voir ResumeSecours.jsx côté track-alerte pour la fiche
  * complète, orientée saisie et suivi en direct) — ici on relit après coup,
  * on ne suit pas une intervention en cours.
  */
@@ -157,7 +157,7 @@ export async function modifierVictime(victimeId, eventId, codesRequete, champs) 
   await appelerGrist('updateVictime', { squadCodes: codesRequete, eventId, victimeId, champs })
 }
 
-/** Ajoute un impliqué saisi à la main (pas connu de Cim'Alerte) — renvoie son id Grist interne. */
+/** Ajoute un impliqué saisi à la main (pas connu de Track'Alerte) — renvoie son id Grist interne. */
 export async function ajouterVictime(eventId, codesRequete) {
   const { id } = await appelerGrist('ajouterVictime', { squadCodes: codesRequete, eventId })
   return id
@@ -183,7 +183,7 @@ export async function supprimerEffectifEngage(effectifId, eventId, codesRequete)
 }
 
 /**
- * Référentiels hélicoptères/activités — Cim'Alerte fait foi, poussés
+ * Référentiels hélicoptères/activités — Track'Alerte fait foi, poussés
  * automatiquement dans ReferentielHelicos/ReferentielActivites (Grist) à
  * chaque changement côté ref_helico/ref_activites. Plus aucune copie en dur
  * de ces deux listes dans Track'Log (voir optionsSnosm.js).
@@ -228,7 +228,7 @@ export async function chargerGradesSecouristes(codesRequete) {
 }
 
 /**
- * COS/Téléphoniste du jour pour une section — Cim'Alerte ne les pousse que sur le premier secours
+ * COS/Téléphoniste du jour pour une section — Track'Alerte ne les pousse que sur le premier secours
  * clôturé de la journée (voir cos_du_jour/telephoniste_du_jour sur la fiche elle-même) ; pour une
  * intervention qui n'est pas la première du jour, cette fonction va chercher la valeur sur la ligne
  * la plus ancienne du jour pour cette section.

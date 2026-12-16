@@ -8,7 +8,7 @@
  * présentation, jamais le format d'échange.
  *
  * Exception : hélicoptères et activités ne sont PAS codés en dur ici —
- * Cim'Alerte fait foi sur ces deux vocabulaires (poussés automatiquement dans
+ * Track'Alerte fait foi sur ces deux vocabulaires (poussés automatiquement dans
  * ReferentielHelicos/ReferentielActivites, voir chargerReferentiels dans
  * src/lib/registre.js et l'action `referentiels` de l'Edge Function grist).
  */
@@ -75,7 +75,7 @@ export const OPTIONS_NEIGE = [
 ]
 
 // Confirmé directement par l'utilisateur — nouveau menu déroulant dédié
-// dans l'onglet SNOSM, le champ Cim'Alerte équivalent (TypeOperation) n'est
+// dans l'onglet SNOSM, le champ Track'Alerte équivalent (TypeOperation) n'est
 // jamais alimenté.
 export const OPTIONS_NATURE_OPERATION = [
   'Secours en montagne',
@@ -86,7 +86,7 @@ export const OPTIONS_NATURE_OPERATION = [
 ]
 
 // Confirmé directement par l'utilisateur : nouveau menu déroulant dédié,
-// séparé du champ météo Cim'Alerte (texte libre).
+// séparé du champ météo Track'Alerte (texte libre).
 export const OPTIONS_METEO = [
   'AUTRE',
   'BROUILLARD',
@@ -174,7 +174,7 @@ export function autoritesAviseesDefaut(squadCode, county) {
   return tags
 }
 
-/** StatutPersonne Cim'Alerte (minuscules sans accent : victime/temoin/encadrant) -> libellé du radio SNOSM. */
+/** StatutPersonne Track'Alerte (minuscules sans accent : victime/temoin/encadrant) -> libellé du radio SNOSM. */
 const STATUT_PERSONNE_PAR_CODE = { victime: 'Victime', temoin: 'Témoin', encadrant: 'Encadrant' }
 export const snosmStatutDepuis = (statutPersonne) => STATUT_PERSONNE_PAR_CODE[statutPersonne] ?? null
 
@@ -483,21 +483,21 @@ export const OPTIONS_CIRCONSTANCES_VICTIME = [
   "PATHOLOGIES D'ALTITUDE",
 ].map((s) => premiereMajuscule(s.toLowerCase()))
 
-// Valeurs Cim'Alerte (pas du vocabulaire SNOSM) — reprises de
-// alerte_secours_web/src/lib/moyens.js (TYPES_INTERVENTION), pour compléter
+// Valeurs Track'Alerte (pas du vocabulaire SNOSM) — reprises de
+// track-alerte/src/lib/moyens.js (TYPES_INTERVENTION), pour compléter
 // ce champ ici quand une alerte a été mal renseignée à la prise d'appel.
 export const OPTIONS_TYPE_INTERVENTION = ['Héliportée', 'Terrestre', 'Mixte']
 
-// HELIPORTE (sans le "e" final) observé sur des fiches réelles en plus de HELIPORTEE — Cim'Alerte
+// HELIPORTE (sans le "e" final) observé sur des fiches réelles en plus de HELIPORTEE — Track'Alerte
 // n'est pas totalement homogène sur l'accord, les deux variantes sont donc acceptées.
 const TYPE_OPERATION_PAR_CODE = { HELIPORTEE: 'Héliportée', HELIPORTE: 'Héliportée', TERRESTRE: 'Terrestre', MIXTE: 'Mixte' }
 
 /**
- * Reclasse la valeur brute Cim'Alerte (`type_intervention`, ex. "mixte",
+ * Reclasse la valeur brute Track'Alerte (`type_intervention`, ex. "mixte",
  * "terrestre" — en pratique poussée en minuscules, sans accent parfois) vers
  * l'une des 3 valeurs exactes du radio ci-dessus. Sans cette reclassification,
  * "mixte" ≠ "Mixte" pour le radio (comparaison stricte) : le champ semblait ne
- * jamais se préremplir alors que la valeur était bien là côté Cim'Alerte —
+ * jamais se préremplir alors que la valeur était bien là côté Track'Alerte —
  * bug remonté par l'utilisateur sur une intervention réelle.
  */
 export function snosmTypeOperationDepuis(typeBrut) {
@@ -513,23 +513,23 @@ export function snosmTypeOperationDepuis(typeBrut) {
 // Valeurs SNOSM exactes (formulaire réel, onglet Général — "Origine de
 // l'alerte :") : CODIS / SAMU / CORG / VICTIME TEMOIN / SERVICE DES PISTES /
 // AUTRE, accompagnées d'une case de précision libre à part
-// (snosm_origine_alerte_autre). Pas de lien avec le référentiel Cim'Alerte
+// (snosm_origine_alerte_autre). Pas de lien avec le référentiel Track'Alerte
 // (`ref_origines_alerte`, bien plus détaillé) — un seul champ SNOSM, pas de
 // correspondance à construire.
 export const OPTIONS_ORIGINE_ALERTE = ['CODIS', 'SAMU', 'CORG', 'VICTIME TEMOIN', 'SERVICE DES PISTES', 'AUTRE']
 
 /**
- * Reclasse la valeur brute Cim'Alerte (`ref_origines_alerte` : CODIS74,
+ * Reclasse la valeur brute Track'Alerte (`ref_origines_alerte` : CODIS74,
  * SAMU38, PPSM Versoud, Pisteurs, Témoin en direct…) dans une des 6 cases
  * SNOSM ci-dessus — préremplissage seulement, jamais figé : la valeur reste
  * modifiable ensuite. Ce qui ne rentre dans aucune case reconnue tombe en
- * AUTRE, avec l'intitulé Cim'Alerte reporté tel quel dans la précision plutôt
+ * AUTRE, avec l'intitulé Track'Alerte reporté tel quel dans la précision plutôt
  * que perdu.
  */
-export function snosmOrigineDepuis(origineCimAlerte) {
-  if (!origineCimAlerte) return null
+export function snosmOrigineDepuis(origineTrackAlerte) {
+  if (!origineTrackAlerte) return null
   // Accents normalisés : "Témoin"/"Requérant" doivent matcher malgré la casse et les accents variables selon la saisie.
-  const o = origineCimAlerte
+  const o = origineTrackAlerte
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toUpperCase()
@@ -566,9 +566,9 @@ export const OPTIONS_PPSM = [
 ]
 
 /**
- * squad_code Cim'Alerte (poste précis qui a pris l'alerte, pas seulement sa
+ * squad_code Track'Alerte (poste précis qui a pris l'alerte, pas seulement sa
  * section mère — CRS73C pour Courchevel, CRS38H pour Huez…) -> PPSM. Vérifié
- * en base par la session Cim'Alerte. Un code absent d'ici (poste créé depuis,
+ * en base par la session Track'Alerte. Un code absent d'ici (poste créé depuis,
  * ou renommé) ne bloque rien : le champ retombe simplement en sélection
  * manuelle, à vérifier auprès de l'utilisateur le cas échéant.
  */
@@ -592,7 +592,7 @@ const PPSM_PAR_SQUAD_CODE = {
 export const ppsmDepuisSquadCode = (squadCode) => PPSM_PAR_SQUAD_CODE[squadCode] ?? null
 
 /**
- * Hélicoptère engagé (valeur Cim'Alerte exacte, voir ReferentielHelicos dans
+ * Hélicoptère engagé (valeur Track'Alerte exacte, voir ReferentielHelicos dans
  * Grist, chargée par chargerReferentiels — src/lib/registre.js) -> PPSM.
  * Table fournie directement par l'utilisateur (couvre Savoie,
  * Isère, Hautes-Alpes, Alpes-Maritimes, Pyrénées-Orientales, section de
@@ -630,7 +630,7 @@ export const visibleSiHelicoptereSaf = (bf) => {
 
 // Rôle dans le tableau "Effectif CRS Engagé" du SNOSM — volontairement réduit à 3
 // valeurs fixes (décision utilisateur), à ne pas confondre avec les rôles libres de
-// l'effectif du jour Cim'Alerte (COS, SOM, SOM OPJ, PERMANENCIER, RADIO… propres à
+// l'effectif du jour Track'Alerte (COS, SOM, SOM OPJ, PERMANENCIER, RADIO… propres à
 // chaque section, voir effectifs_mc) que roleSnosmDepuis() reclasse ci-dessous.
 export const OPTIONS_ROLE_EFFECTIF = ['COS', 'Secouriste', 'Téléphoniste']
 
@@ -716,7 +716,7 @@ export const OPTIONS_NIVEAU_RISQUE = ['1-FAIBLE', '2-LIMITE', '3-MARQUE', '4-FOR
 // Activités pour lesquelles Type de domaine et Neige se déplient par défaut
 // (décision utilisateur) — comparaison insensible à la casse dans
 // visibleSiActiviteGlisse ci-dessous, `activity` pouvant porter de la
-// casse historique différente (vieilles données Cim'Alerte).
+// casse historique différente (vieilles données Track'Alerte).
 const ACTIVITES_DOMAINE_SKI = [
   'Autres sports de glisse',
   'Luge',
@@ -740,7 +740,7 @@ export const optionsLocalisationPisteSelonDomaine = (bf) => {
   return null
 }
 
-/** Reclasse la valeur brute Cim'Alerte ('F'/'M'/'Feminin'/'Masculin'…) vers 'Femme'/'Homme' (radio SNOSM). */
+/** Reclasse la valeur brute Track'Alerte ('F'/'M'/'Feminin'/'Masculin'…) vers 'Femme'/'Homme' (radio SNOSM). */
 export function sexeDepuis(sexe) {
   const s = (sexe ?? '').trim().toUpperCase()
   if (s === 'F' || s === 'FEMME' || s === 'FEMININ') return 'Femme'
@@ -750,10 +750,10 @@ export function sexeDepuis(sexe) {
 
 
 // Vocabulaire du vrai formulaire SNOSM (tableur fourni par l'utilisateur). Ces deux
-// champs sont désormais aussi alimentés directement par Cim'Alerte (saisis en direct
+// champs sont désormais aussi alimentés directement par Track'Alerte (saisis en direct
 // pendant l'intervention, poussés dans les mêmes colonnes Grist SnosmGestesSecourisme/
 // SnosmTechniquesEvacuation) — les menus ci-dessous ne servent qu'à défaut, quand rien
-// n'a été renseigné côté Cim'Alerte ni ici.
+// n'a été renseigné côté Track'Alerte ni ici.
 export const OPTIONS_GESTES_SECOURISME = [
   'POSE ATTELLE DE BRAS',
   'POSE ATTELLE JAMBE',

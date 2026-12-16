@@ -3,7 +3,7 @@
 --
 --  Objectif : préparer l'hébergement de Track'Log sur l'intranet police en
 --  mettant dans Grist tout ce que l'appli lit encore dans Supabase, sauf
---  l'identification. Supabase reste la SOURCE (Cim'Alerte et le national
+--  l'identification. Supabase reste la SOURCE (Track'Alerte et le national
 --  matériel continuent d'y écrire) ; Grist n'en a qu'une copie :
 --
 --    RefSections             <- sections (postes, régions, coordonnées)

@@ -2,11 +2,11 @@
 --  Ajoute le champ Helicopter à la synchronisation Grist (Track'Log en a
 --  besoin pour les Stats et le filtre « Moyen »). Reprend la version
 --  ACTUELLEMENT déployée (avec l'interrupteur grist_push_actif ajouté
---  depuis côté Cim'Alerte) — la version précédente de ce fichier avait été
+--  depuis côté Track'Alerte) — la version précédente de ce fichier avait été
 --  écrasée par ce déploiement, d'où l'absence de Helicopter malgré son
 --  exécution.
 --
---  À FAIRE VALIDER PAR LA SESSION CIM'ALERTE avant exécution. Un seul
+--  À FAIRE VALIDER PAR LA SESSION TRACK'ALERTE avant exécution. Un seul
 --  changement réel par rapport à la version déployée : la ligne
 --  `'Helicopter', v_event.helicopter,` insérée après `'TypeOperation'`.
 --  Tout le reste (y compris l'interrupteur grist_push_actif) est préservé

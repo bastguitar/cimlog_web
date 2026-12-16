@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { accesDirection } from './direction'
 
 /**
- * Identité du poste — repris à l'identique de alerte_secours_web/src/lib/session.js.
+ * Identité du poste — repris à l'identique de track-alerte/src/lib/session.js.
  *
  * Track'Log utilise les MÊMES comptes que l'application de prise d'alerte : un
  * identifiant de poste (Grenoble, Albertville, Modane…) et son mot de passe.

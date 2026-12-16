@@ -105,7 +105,7 @@ export const toSepare = (squadCode) => POSTES_TO_SEPARES.has(squadCode)
 /** Code de la section mère d'un squad_code — lui-même s'il n'a pas de mère connue. */
 export const groupeDe = (squadCode) => CODE_VERS_GROUPE.get(squadCode) ?? squadCode
 
-/** Tous les squad_code d'un groupe (section mère + postes secondaires) — pour interroger cimlog_evenements/cimlog_messages. */
+/** Tous les squad_code d'un groupe (section mère + postes secondaires) — pour interroger tracklog_evenements/tracklog_messages. */
 export const codesDuGroupe = (groupeCode) => GROUPES[groupeCode] ?? [groupeCode]
 
 /**
@@ -190,7 +190,7 @@ export async function sectionsDeLaRegion(codeSection) {
  * Sections mères des régions d'un compte DIRECTION (Alpes, Pyrénées…), avec
  * leur couleur — même liste que sectionsDeLaRegion, sur plusieurs régions.
  * Ce n'est qu'un menu : ce que la direction peut réellement lire est décidé
- * côté serveur (cimlog_squad_codes_region, acces_direction.sql).
+ * côté serveur (tracklog_squad_codes_region, acces_direction.sql).
  */
 export async function sectionsDesRegions(regions) {
   if (!regions?.length) return []

@@ -19,7 +19,7 @@ import {
  * de squad_code — jamais `null` : Grist (proxy Edge Function `grist`, voir
  * supabase/functions/grist) n'a pas de RLS sur laquelle s'appuyer comme
  * Supabase, donc pas de "chemin par défaut implicite" possible. Le vrai
- * garde-fou de sécurité reste côté serveur (cimlog_squad_codes_region,
+ * garde-fou de sécurité reste côté serveur (tracklog_squad_codes_region,
  * revérifiée dans l'Edge Function) — ce que ce hook calcule n'est qu'une
  * demande, jamais une autorisation.
  */

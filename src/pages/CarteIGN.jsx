@@ -64,7 +64,7 @@ function RecentrageCarte({ centre, zoom, limites }) {
 
 /**
  * Carte IGN — les interventions de l'année, positionnées géographiquement.
- * Mêmes fonds de carte que Cim'Alerte (Géoplateforme IGN, clé SCAN25 comprise
+ * Mêmes fonds de carte que Track'Alerte (Géoplateforme IGN, clé SCAN25 comprise
  * — voir lib/basemaps.js), réduits aux deux fonds : pas besoin des
  * surcouches opérationnelles (pentes, obstacles, aéronefs…) propres à la
  * prise d'alerte en direct, ici on relit après coup. La fiche ouverte au

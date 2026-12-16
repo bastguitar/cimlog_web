@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 /**
  * Effectif de permanence du jour — qui tenait quel rôle (COS, téléphoniste,
  * appelé « PERMANENCIER » ou « RADIO » selon les sections, aucun nom fixe :
- * voir alerte_secours_web/src/lib/roles.js) sur le poste qui a pris
+ * voir track-alerte/src/lib/roles.js) sur le poste qui a pris
  * l'intervention. Table `effectifs_mc`, déjà accessible en lecture depuis
  * Track'Log (mis en place pour ça côté base) — lue ici pour proposer
  * l'ajout rapide à l'Effectif CRS Engagé d'une fiche SNOSM, sans ressaisie.
@@ -12,7 +12,7 @@ import { supabase } from './supabase'
  * CRS38H…) tient son propre effectif du jour, jamais mutualisé entre eux.
  */
 
-/** « 2026-08-29 », en heure locale — même format que côté Cim'Alerte. */
+/** « 2026-08-29 », en heure locale — même format que côté Track'Alerte. */
 const dateISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export async function effectifsDuJour(squadCode, jourReference) {

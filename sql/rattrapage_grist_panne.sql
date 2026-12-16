@@ -28,7 +28,7 @@
 --     (la renvoyer dupliquerait la ligne Interventions) — à traiter à part.
 --
 --  EN 5 ÉTAPES, à coller UNE PAR UNE dans l'éditeur SQL Supabase (projet
---  Cim'Alerte). pg_net est asynchrone : la réponse de l'étape 1 n'est
+--  Track'Alerte). pg_net est asynchrone : la réponse de l'étape 1 n'est
 --  lisible qu'après quelques secondes.
 -- =====================================================================
 

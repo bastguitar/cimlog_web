@@ -1,7 +1,7 @@
 -- =====================================================================
 --  Repeuple Grist (Interventions/Victimes, vidées côté Track'Log pour éviter
 --  les doublons) en appelant pousser_intervention_grist pour chaque
---  intervention clôturée — voir grist_synchronisation_cimlog.sql.
+--  intervention clôturée — voir grist_synchronisation_tracklog.sql.
 --
 --  DÉCOUPÉ EN 5 BLOCS INDÉPENDANTS : le premier essai (script à un seul
 --  DO $$...$$) s'est arrêté à mi-chemin (1228 sur ~2459), probablement la

@@ -1,7 +1,7 @@
 -- =====================================================================
 --  Visibilité inter-section, en LECTURE SEULE, pour Track'Log — SANS TOUCHER
 --  aux policies RLS de base (par_section / lecture_par_section, voir
---  auth_rls.sql), pour que Cim'Alerte (prise d'alerte en direct, appli
+--  auth_rls.sql), pour que Track'Alerte (prise d'alerte en direct, appli
 --  séparée sur la même base) garde EXACTEMENT son comportement d'origine :
 --  chaque section ne gère que la sienne, point final.
 --
@@ -9,12 +9,12 @@
 --  policy RLS supplémentaire directement sur events/messages/victimes —
 --  correct pour Track'Log, mais RLS s'applique au RÔLE Postgres, pas à
 --  l'application : les deux appuis partagent le même compte par section,
---  donc la policy élargissait aussi ce que Cim'Alerte laissait voir,
+--  donc la policy élargissait aussi ce que Track'Alerte laissait voir,
 --  jamais demandé pour ce logiciel-là.
 --
 --  Cette fois, la visibilité élargie passe par des fonctions RPC dédiées
---  (cimlog_evenements / cimlog_messages / cimlog_victimes), appelées
---  UNIQUEMENT par Track'Log. Cim'Alerte n'appelle jamais ces fonctions : son
+--  (tracklog_evenements / tracklog_messages / tracklog_victimes), appelées
+--  UNIQUEMENT par Track'Log. Track'Alerte n'appelle jamais ces fonctions : son
 --  comportement ne change pas d'un octet. La vérification de portée (la
 --  région du poste connecté) est faite À L'INTÉRIEUR de chaque fonction,
 --  jamais confiée au client — un poste ne peut donc pas demander autre
@@ -44,7 +44,7 @@ UPDATE sections SET region = 'Pyrénées'
  * usage interne aux fonctions ci-dessous UNIQUEMENT (jamais dans une policy
  * RLS de table : voir l'entête).
  */
-CREATE OR REPLACE FUNCTION cimlog_squad_codes_region()
+CREATE OR REPLACE FUNCTION tracklog_squad_codes_region()
 RETURNS text[]
 LANGUAGE sql
 STABLE
@@ -66,7 +66,7 @@ $fn$;
  * fiche détail de Track'Log. `p_squad_codes` est rejeté s'il contient un code
  * hors de la région du poste connecté (<@ = "est inclus dans").
  */
-CREATE OR REPLACE FUNCTION cimlog_evenements(
+CREATE OR REPLACE FUNCTION tracklog_evenements(
   p_squad_codes text[],
   p_debut       timestamptz DEFAULT NULL,
   p_fin         timestamptz DEFAULT NULL,
@@ -80,7 +80,7 @@ SET search_path = public, pg_temp
 AS $fn$
   SELECT e.*
   FROM events e
-  WHERE p_squad_codes <@ cimlog_squad_codes_region()
+  WHERE p_squad_codes <@ tracklog_squad_codes_region()
     AND e.squad_code = ANY (p_squad_codes)
     AND e.statut <> 'brouillon'
     AND (p_event_ids IS NULL OR e.id = ANY (p_event_ids))
@@ -95,7 +95,7 @@ $fn$;
  * messages généraux (squad_code du message lui-même, event_id NULL) — même
  * distinction que main_courante_generale.sql côté RLS.
  */
-CREATE OR REPLACE FUNCTION cimlog_messages(
+CREATE OR REPLACE FUNCTION tracklog_messages(
   p_squad_codes text[],
   p_debut       timestamptz DEFAULT NULL,
   p_fin         timestamptz DEFAULT NULL,
@@ -110,7 +110,7 @@ AS $fn$
   SELECT m.*
   FROM messages m
   LEFT JOIN events e ON e.id = m.event_id
-  WHERE p_squad_codes <@ cimlog_squad_codes_region()
+  WHERE p_squad_codes <@ tracklog_squad_codes_region()
     AND coalesce(e.squad_code, m.squad_code) = ANY (p_squad_codes)
     AND (p_event_id IS NULL OR m.event_id = p_event_id)
     AND (p_debut IS NULL OR m.created_at >= p_debut)
@@ -123,7 +123,7 @@ $fn$;
  * même, pas d'un paramètre de section séparé : impossible de demander les
  * victimes d'un event_id qu'on n'a pas le droit de lire).
  */
-CREATE OR REPLACE FUNCTION cimlog_victimes(p_event_ids bigint[])
+CREATE OR REPLACE FUNCTION tracklog_victimes(p_event_ids bigint[])
 RETURNS SETOF victimes
 LANGUAGE sql
 STABLE
@@ -133,19 +133,19 @@ AS $fn$
   SELECT v.*
   FROM victimes v
   JOIN events e ON e.id = v.event_id
-  WHERE e.squad_code = ANY (cimlog_squad_codes_region())
+  WHERE e.squad_code = ANY (tracklog_squad_codes_region())
     AND v.event_id = ANY (p_event_ids)
 $fn$;
 
-REVOKE ALL ON FUNCTION cimlog_squad_codes_region() FROM PUBLIC;
-REVOKE ALL ON FUNCTION cimlog_evenements(text[], timestamptz, timestamptz, bigint[]) FROM PUBLIC;
-REVOKE ALL ON FUNCTION cimlog_messages(text[], timestamptz, timestamptz, bigint) FROM PUBLIC;
-REVOKE ALL ON FUNCTION cimlog_victimes(bigint[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION tracklog_squad_codes_region() FROM PUBLIC;
+REVOKE ALL ON FUNCTION tracklog_evenements(text[], timestamptz, timestamptz, bigint[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION tracklog_messages(text[], timestamptz, timestamptz, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION tracklog_victimes(bigint[]) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION cimlog_squad_codes_region() TO authenticated;
-GRANT EXECUTE ON FUNCTION cimlog_evenements(text[], timestamptz, timestamptz, bigint[]) TO authenticated;
-GRANT EXECUTE ON FUNCTION cimlog_messages(text[], timestamptz, timestamptz, bigint) TO authenticated;
-GRANT EXECUTE ON FUNCTION cimlog_victimes(bigint[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION tracklog_squad_codes_region() TO authenticated;
+GRANT EXECUTE ON FUNCTION tracklog_evenements(text[], timestamptz, timestamptz, bigint[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION tracklog_messages(text[], timestamptz, timestamptz, bigint) TO authenticated;
+GRANT EXECUTE ON FUNCTION tracklog_victimes(bigint[]) TO authenticated;
 
 COMMIT;
 

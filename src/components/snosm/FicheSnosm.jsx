@@ -76,7 +76,7 @@ import { construireModeleTO, genererPdfDepuisModele, nomFichierTO } from '../../
 
 /**
  * Les 7 onglets SNOSM sont les seuls onglets de la fiche — pas d'onglet
- * "Infos"/"Victimes" séparé : les champs déjà connus via Cim'Alerte (lieu,
+ * "Infos"/"Victimes" séparé : les champs déjà connus via Track'Alerte (lieu,
  * requérant, équipe engagée, description…) sont fondus directement dans les
  * groupes SNOSM correspondants (Général/Localisation, Moyens engagés,
  * Intervention), pour ne consulter qu'un seul endroit plutôt que de
@@ -129,12 +129,12 @@ const GROUPES_GENERAL = [
       { cle: 'lieu', label: 'Lieu', classe: 'champ-lieu-snosm' },
       { cle: 'county', label: 'Département', classe: 'champ-departement-snosm' },
       { cle: 'snosm_nature_operation', label: 'Nature de l’opération', type: 'radio', options: OPTIONS_NATURE_OPERATION },
-      // options : voir groupesAvecReferentiels (Cim'Alerte fait foi, ReferentielActivites dans Grist).
+      // options : voir groupesAvecReferentiels (Track'Alerte fait foi, ReferentielActivites dans Grist).
       // champLie : précision libre quand l'activité choisie est un « Autre(s) … » (remplace ce choix sur le TO).
       { cle: 'activity', label: 'Nature de l’activité', type: 'liste', options: [], champLie: 'snosm_activite_autre' },
       { cle: 'alt', label: 'Altitude (m)' },
       // Coordonnées en degrés décimaux « lat, lon » — telles qu'envoyées au SNOSM et imprimées sur le TO
-      // (décision utilisateur, 21/11/2026). Reprises de Cim'Alerte (CoordonneesGPS), normalisées à
+      // (décision utilisateur, 21/11/2026). Reprises de Track'Alerte (CoordonneesGPS), normalisées à
       // l'ouverture (voir gpsDecimal) ; un agent peut aussi y coller des degrés/minutes/secondes.
       { cle: 'gps', label: 'Coordonnées GPS (degrés décimaux)' },
       // maxSuggestions : les 10 choix météo dépassaient la limite par défaut (8) — certains
@@ -225,7 +225,7 @@ const GROUPES_MOYENS_AVANT_EFFECTIF = [
         libelleAjout: 'un autre PPSM',
       },
       {
-        // options : voir groupesAvecReferentiels (Cim'Alerte fait foi, ReferentielHelicos dans Grist).
+        // options : voir groupesAvecReferentiels (Track'Alerte fait foi, ReferentielHelicos dans Grist).
         cle: 'snosm_helicopteres',
         label: 'Hélicoptère(s)',
         type: 'liste-multiple',
@@ -427,8 +427,8 @@ const CHAMPS_AVALANCHE_EVENEMENT = [
 
 /**
  * Un seul groupe, tout modifiable (y compris nom/prénom/date de naissance/sexe/nationalité/
- * téléphone, connus via Cim'Alerte mais parfois mal saisis à la prise d'appel — décision
- * utilisateur). Pathologie/Circonstances/Cinétique/Douleur (texte libre Cim'Alerte) ni Âge ne sont
+ * téléphone, connus via Track'Alerte mais parfois mal saisis à la prise d'appel — décision
+ * utilisateur). Pathologie/Circonstances/Cinétique/Douleur (texte libre Track'Alerte) ni Âge ne sont
  * affichés ici : les deux premiers redondants avec Circonstances (liste SNOSM) et le compte-rendu
  * généré automatiquement (onglet Intervention), Âge redondant avec Date de naissance.
  * Statut, puis État médical, chacun sur sa propre ligne (décision utilisateur) ; puis le bloc
@@ -602,7 +602,7 @@ const CHAMPS_AVALANCHE_VICTIME = [
 const TOUS_GROUPES_INTERVENTION = [...GROUPES_GENERAL, ...GROUPES_MOYENS, ...GROUPES_INTERVENTION, ...GROUPES_RENFORT, ...GROUPES_AVIS]
 
 /**
- * Injecte les options des 2 champs dont Cim'Alerte fait foi (activité,
+ * Injecte les options des 2 champs dont Track'Alerte fait foi (activité,
  * hélicoptère(s)) au moment du rendu — plutôt que de les coder en dur dans
  * les groupes déclaratifs ci-dessus, qui restent une source unique partagée
  * entre lecture et édition.
@@ -666,9 +666,9 @@ function brouillonFicheDepuis(fiche, referentiels) {
   bf.snosm_avalanche = Boolean(fiche.snosm_avalanche)
   // GPS : toujours affiché (et donc réenregistré) au format décimal 6 décimales, quel que soit le format reçu.
   bf.gps = gpsDecimal(bf.gps) ?? ''
-  // Le n° de texte SNOSM est le n° d'intervention Cim'Alerte — prérempli s'il n'a pas déjà été saisi.
+  // Le n° de texte SNOSM est le n° d'intervention Track'Alerte — prérempli s'il n'a pas déjà été saisi.
   if (!bf.snosm_numero_texte && fiche.local_id) bf.snosm_numero_texte = String(fiche.local_id)
-  // Origine de l'alerte : reclassée depuis la valeur Cim'Alerte (CODIS74, SAMU38…) dans une des 6 cases
+  // Origine de l'alerte : reclassée depuis la valeur Track'Alerte (CODIS74, SAMU38…) dans une des 6 cases
   // du radio SNOSM — ce qui ne rentre dans aucune case connue est reporté en AUTRE avec le texte d'origine en précision.
   if (!bf.snosm_origine_alerte && fiche.alert_origin) {
     const bucket = snosmOrigineDepuis(fiche.alert_origin)
@@ -679,9 +679,9 @@ function brouillonFicheDepuis(fiche, referentiels) {
   }
   // Nature de l'opération : quasi toujours "Secours en montagne" en pratique — précochée par défaut, modifiable.
   if (!bf.snosm_nature_operation) bf.snosm_nature_operation = 'Secours en montagne'
-  // Alerte/Départ/Sur les lieux/Fin d'opération : préremplis depuis Cim'Alerte (heure d'alerte, puis
+  // Alerte/Départ/Sur les lieux/Fin d'opération : préremplis depuis Track'Alerte (heure d'alerte, puis
   // statuts terrain horodatés de la main courante — premier DEPART/ASL/FIN), modifiables ensuite comme
-  // n'importe quel champ, jamais réécrits sur Cim'Alerte lui-même (colonnes Snosm* dédiées côté Grist).
+  // n'importe quel champ, jamais réécrits sur Track'Alerte lui-même (colonnes Snosm* dédiées côté Grist).
   if (!bf.snosm_alerte_le && fiche.created_at) bf.snosm_alerte_le = fiche.created_at
   if (!bf.snosm_depart_le && fiche.depart_le) bf.snosm_depart_le = fiche.depart_le
   // "Sur les lieux" n'a pas toujours de statut ASL horodaté dans la main courante (terrain rapide, bouton
@@ -690,14 +690,14 @@ function brouillonFicheDepuis(fiche, referentiels) {
   // départ ou de l'alerte comme point de départ, à corriger ensuite si l'heure exacte diffère.
   if (!bf.snosm_arrivee_lieux_le) bf.snosm_arrivee_lieux_le = fiche.arrivee_le || fiche.depart_le || fiche.created_at || null
   if (!bf.snosm_fin_operation_le && fiche.fin_le) bf.snosm_fin_operation_le = fiche.fin_le
-  // Opération (héliportée/terrestre/mixte) : reprend le type d'intervention Cim'Alerte (reclassé —
-  // poussé en minuscules côté Cim'Alerte, "mixte" ≠ "Mixte" pour la comparaison stricte du radio).
+  // Opération (héliportée/terrestre/mixte) : reprend le type d'intervention Track'Alerte (reclassé —
+  // poussé en minuscules côté Track'Alerte, "mixte" ≠ "Mixte" pour la comparaison stricte du radio).
   if (!bf.snosm_type_operation_moyens) {
     const type = snosmTypeOperationDepuis(fiche.type_intervention)
     if (type) bf.snosm_type_operation_moyens = type
   }
-  // Hélicoptère(s) : reprend l'hélicoptère Cim'Alerte seulement s'il correspond exactement à un appareil
-  // connu — le texte libre Cim'Alerte est trop hétérogène pour être fiable au-delà d'une correspondance exacte.
+  // Hélicoptère(s) : reprend l'hélicoptère Track'Alerte seulement s'il correspond exactement à un appareil
+  // connu — le texte libre Track'Alerte est trop hétérogène pour être fiable au-delà d'une correspondance exacte.
   if (!bf.snosm_helicopteres && referentiels.helicopteres.includes(fiche.helicopter)) bf.snosm_helicopteres = fiche.helicopter
   // PPSM : déduit en priorité de l'hélicoptère engagé (c'est lui qui détermine le PPSM sur le terrain, pas
   // le poste qui a pris l'alerte) ; à défaut retombe sur le squad_code (poste précis — CRS73C, CRS38H…).
@@ -706,7 +706,7 @@ function brouillonFicheDepuis(fiche, referentiels) {
     const ppsm = ppsmDepuisHelicoptere(premierHelico) ?? ppsmDepuisSquadCode(fiche.squad_code)
     if (ppsm) bf.snosm_ppsm = ppsm
   }
-  // Médicalisation : Cim'Alerte ne connaît que Oui/Non (is_med), jamais "Non obtenue" — devinable seulement dans ce
+  // Médicalisation : Track'Alerte ne connaît que Oui/Non (is_med), jamais "Non obtenue" — devinable seulement dans ce
   // sens-là. `is_med` peut arriver en booléen strict ou en équivalent (chaîne/0-1) selon ce que Grist renvoie —
   // comparaison volontairement large plutôt que `typeof … === 'boolean'`, qui ratait le préremplissage si ce n'était pas le cas.
   if (!bf.snosm_medicalisation && fiche.is_med != null) bf.snosm_medicalisation = fiche.is_med === true || fiche.is_med === 'true' || fiche.is_med === 1 ? 'Oui' : 'Non'
@@ -735,30 +735,30 @@ function brouillonUneVictimeDepuis(v) {
     bv[c.cle] = v[c.cle] ?? valeurInitiale(c.type)
     if (c.champLie) bv[c.champLie] = v[c.champLie] ?? ''
   }
-  // Statut (victime/témoin/encadrant) : reclassé depuis StatutPersonne (Cim'Alerte, minuscules sans accent).
+  // Statut (victime/témoin/encadrant) : reclassé depuis StatutPersonne (Track'Alerte, minuscules sans accent).
   if (!bv.snosm_statut) {
     const statut = snosmStatutDepuis(v.statut_personne)
     if (statut) bv.snosm_statut = statut
   }
-  // Destination / Heure fin de prise en charge : reprises de Cim'Alerte (calculées à l'échelle de
+  // Destination / Heure fin de prise en charge : reprises de Track'Alerte (calculées à l'échelle de
   // l'intervention, pas par victime — même valeur sur toutes les victimes d'une fiche à plusieurs
   // victimes, à corriger à la main si elles sont parties vers des endroits différents).
-  if (!bv.snosm_destination && v.destination_cim_alerte) bv.snosm_destination = v.destination_cim_alerte
+  if (!bv.snosm_destination && v.destination_track_alerte) bv.snosm_destination = v.destination_track_alerte
   if (!bv.snosm_fin_prise_en_charge_le && v.depose_le) bv.snosm_fin_prise_en_charge_le = v.depose_le
-  // Adresse / Code postal / Lieu de naissance / Commune : repris de Cim'Alerte (par victime, contrairement à destination/dépose ci-dessus).
-  if (!bv.snosm_demeurant && v.adresse_cim_alerte) bv.snosm_demeurant = v.adresse_cim_alerte
-  if (!bv.snosm_code_postal && v.code_postal_cim_alerte) bv.snosm_code_postal = v.code_postal_cim_alerte
-  if (!bv.snosm_lieu_naissance && v.lieu_naissance_cim_alerte) bv.snosm_lieu_naissance = v.lieu_naissance_cim_alerte
-  if (!bv.snosm_commune && v.commune_cim_alerte) bv.snosm_commune = v.commune_cim_alerte
-  if (!bv.snosm_profession && v.profession_cim_alerte) bv.snosm_profession = v.profession_cim_alerte
+  // Adresse / Code postal / Lieu de naissance / Commune : repris de Track'Alerte (par victime, contrairement à destination/dépose ci-dessus).
+  if (!bv.snosm_demeurant && v.adresse_track_alerte) bv.snosm_demeurant = v.adresse_track_alerte
+  if (!bv.snosm_code_postal && v.code_postal_track_alerte) bv.snosm_code_postal = v.code_postal_track_alerte
+  if (!bv.snosm_lieu_naissance && v.lieu_naissance_track_alerte) bv.snosm_lieu_naissance = v.lieu_naissance_track_alerte
+  if (!bv.snosm_commune && v.commune_track_alerte) bv.snosm_commune = v.commune_track_alerte
+  if (!bv.snosm_profession && v.profession_track_alerte) bv.snosm_profession = v.profession_track_alerte
   // Pays : France par défaut (immense majorité des cas), toujours modifiable ensuite via le menu déroulant.
   if (!bv.snosm_pays) bv.snosm_pays = 'France'
-  // Sexe : reclassé depuis la valeur brute Cim'Alerte ('F'/'M'…) vers 'Femme'/'Homme' (radio SNOSM).
+  // Sexe : reclassé depuis la valeur brute Track'Alerte ('F'/'M'…) vers 'Femme'/'Homme' (radio SNOSM).
   if (bv.sexe) bv.sexe = sexeDepuis(bv.sexe) ?? bv.sexe
   return bv
 }
 
-/** Sans accents/casse — pour comparer un nom Cim'Alerte/Track-Alerte (texte libre) à un nom d'annuaire. */
+/** Sans accents/casse — pour comparer un nom Track'Alerte/Track-Alerte (texte libre) à un nom d'annuaire. */
 const normaliseNom = (s) =>
   (s ?? '')
     .normalize('NFD')
@@ -775,7 +775,7 @@ function brouillonVictimesDepuis(fiche) {
  * Corps entier de la fiche d'intervention — les 7 onglets du formulaire
  * IFSM réel (voir les captures fournies) sont les seuls onglets, plus de
  * niveau "Infos/Victimes/SNOSM" séparé : les champs déjà connus via
- * Cim'Alerte sont fondus directement dans les groupes SNOSM concernés.
+ * Track'Alerte sont fondus directement dans les groupes SNOSM concernés.
  * Édition en bloc, TOUJOURS active tant que le télégramme officiel n'est
  * pas parti — pas de bouton "Modifier" à chercher, pas de sous-onglet à
  * valider avant de passer au suivant : on ouvre la fiche et on rédige,
@@ -803,7 +803,7 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
   // connecté (consultation seulement — l'Edge Function grist refuse aussi l'écriture).
   const verrouillee = Boolean(fiche.toEnvoyeLe) || lectureSeule
   const [edition, setEdition] = useState(!verrouillee)
-  // Référentiels hélicoptères/activités : Cim'Alerte fait foi (voir optionsSnosm.js), plus aucune
+  // Référentiels hélicoptères/activités : Track'Alerte fait foi (voir optionsSnosm.js), plus aucune
   // copie en dur ici — déclaré avant brouillonFiche pour que son préremplissage hélicoptère/PPSM
   // (ci-dessous) puisse s'appuyer dessus dès le premier rendu.
   const [referentiels, setReferentiels] = useState({ helicopteres: [], activites: [] })
@@ -899,7 +899,7 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
   useEffect(() => {
     effectifsDuJour(fiche.squad_code, fiche.created_at).then(setEffectifJour).catch(() => {})
   }, [fiche.squad_code, fiche.created_at])
-  // COS/Téléphoniste du jour côté Grist (poussés par Cim'Alerte seulement sur le premier secours
+  // COS/Téléphoniste du jour côté Grist (poussés par Track'Alerte seulement sur le premier secours
   // clôturé du jour) — déjà sur la fiche si c'est elle la première de la journée, sinon on va les
   // chercher sur la plus ancienne intervention du jour pour cette section.
   const [cosTelephoniste, setCosTelephoniste] = useState({ cos: null, telephoniste: null })
@@ -1337,7 +1337,7 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
                   ))}
                 </div>
               )}
-              {/* COS/Téléphoniste du jour (Grist, poussés par Cim'Alerte) — même valeur toute la
+              {/* COS/Téléphoniste du jour (Grist, poussés par Track'Alerte) — même valeur toute la
                   journée pour cette section, proposée tant qu'elle n'a pas déjà été ajoutée ici. */}
               {(() => {
                 const cosDejaAjoute = effectifs.some((e) => e.role === 'COS')
@@ -1630,7 +1630,7 @@ function ChampsLecture({ champs, source }) {
     .filter((c) => !c.visibleSi || c.visibleSi(source))
     .map((c) => {
     const valeur = source[c.cle]
-    // "[]" : jsonb vide côté Cim'Alerte, sérialisé en texte tel quel par Grist — pas une vraie valeur.
+    // "[]" : jsonb vide côté Track'Alerte, sérialisé en texte tel quel par Grist — pas une vraie valeur.
     const vide = valeur == null || valeur === '' || valeur === '[]'
     // Précision d'un « Autre » : affichée seulement si un choix « autre » est encore sélectionné.
     const valeurLiee = c.champLie && (c.type === 'radio-texte' || contientAutre(valeur)) ? source[c.champLie] : null
@@ -1683,7 +1683,7 @@ function TableauEffectifs({
     : null
   return (
     <div className="tableau-effectifs-snosm">
-      {/* Masqué quand des secouristes Cim'Alerte/effectif du jour sont déjà proposés juste au-dessus
+      {/* Masqué quand des secouristes Track'Alerte/effectif du jour sont déjà proposés juste au-dessus
           (boutons à cliquer pour les ajouter) — « aucun effectif » y serait trompeur : quelqu'un est
           bien connu sur cette intervention, juste pas encore ajouté comme ligne d'effectif ici. */}
       {effectifs.length === 0 && !secouristesConnus && <p className="aide">Aucun effectif renseigné.</p>}

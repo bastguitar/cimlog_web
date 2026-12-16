@@ -7,17 +7,17 @@
 --   - Un compte direction n'a PAS de ligne dans `profils` : section_courante()
 --     renvoie NULL, sections_visibles() une liste vide. Les policies
 --     par_section (events, messages, victimes, effectifs_mc…) ne lui ouvrent
---     donc RIEN en direct, ni en lecture ni en écriture — Cim'Alerte ne voit
+--     donc RIEN en direct, ni en lecture ni en écriture — Track'Alerte ne voit
 --     aucune différence. L'Edge Function `grist` refuse toute écriture
 --     (codesDeMaSection exige section_courante()).
---   - Sa lecture passe uniquement par cimlog_squad_codes_region(), étendue
+--   - Sa lecture passe uniquement par tracklog_squad_codes_region(), étendue
 --     ci-dessous : pour un poste, résultat STRICTEMENT identique à avant ;
 --     pour un compte direction actif, les sections de ses régions.
 --   - Double authentification exigée CÔTÉ SERVEUR : tant que la session
 --     n'est pas au niveau aal2 (code e-mail + code TOTP), la direction ne
 --     reçoit aucune section, quel que soit ce que fait le navigateur.
 --
---  Remplace la définition de cimlog_squad_codes_region() de
+--  Remplace la définition de tracklog_squad_codes_region() de
 --  sections_lecture_region.sql : si ce dernier est rejoué, relancer ce
 --  script ensuite (sinon la direction perd simplement son accès).
 --
@@ -73,7 +73,7 @@ $fn$;
  * le savoir pour proposer l'étape TOTP. Ne renvoie que le nom et les
  * régions, jamais une donnée d'intervention.
  */
-CREATE OR REPLACE FUNCTION cimlog_ma_direction()
+CREATE OR REPLACE FUNCTION tracklog_ma_direction()
 RETURNS TABLE (nom text, regions text[])
 LANGUAGE sql
 STABLE
@@ -93,7 +93,7 @@ $fn$;
  * direction : section_courante() vaut NULL (pas de profil), il reste les
  * régions de son accès.
  */
-CREATE OR REPLACE FUNCTION cimlog_squad_codes_region()
+CREATE OR REPLACE FUNCTION tracklog_squad_codes_region()
 RETURNS text[]
 LANGUAGE sql
 STABLE
@@ -110,11 +110,11 @@ AS $fn$
 $fn$;
 
 REVOKE ALL ON FUNCTION direction_regions() FROM PUBLIC;
-REVOKE ALL ON FUNCTION cimlog_ma_direction() FROM PUBLIC;
-REVOKE ALL ON FUNCTION cimlog_squad_codes_region() FROM PUBLIC;
+REVOKE ALL ON FUNCTION tracklog_ma_direction() FROM PUBLIC;
+REVOKE ALL ON FUNCTION tracklog_squad_codes_region() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION direction_regions() TO authenticated;
-GRANT EXECUTE ON FUNCTION cimlog_ma_direction() TO authenticated;
-GRANT EXECUTE ON FUNCTION cimlog_squad_codes_region() TO authenticated;
+GRANT EXECUTE ON FUNCTION tracklog_ma_direction() TO authenticated;
+GRANT EXECUTE ON FUNCTION tracklog_squad_codes_region() TO authenticated;
 
 COMMIT;
 

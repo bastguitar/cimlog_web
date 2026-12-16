@@ -19,7 +19,7 @@ const normaliser = (email) => email.trim().toLowerCase()
 
 /** Compte direction du connecté (nom, régions, double authentification faite ?) — null pour un poste. */
 export async function accesDirection() {
-  const { data, error } = await supabase.rpc('cimlog_ma_direction').maybeSingle()
+  const { data, error } = await supabase.rpc('tracklog_ma_direction').maybeSingle()
   if (error || !data) return null
   const { data: niveau } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
   return {
