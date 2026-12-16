@@ -1165,6 +1165,20 @@ function avisesDuSecours<T extends { type: string; content: string; created_at: 
 }
 // --- Fin de la copie.
 
+/**
+ * Positions GPS reprises de l'ancien logiciel (≈ 1 400 messages, juin-novembre 2026) : du HTML brut,
+ * « <i class='fas fa-map' title='Position GPS' onclick='map.setView(L.latLng(45.1, 6.2), 16);'></i>
+ * - 12m ». Le pare-feu de grist.numerique.gouv.fr (Incapsula) refuse tout envoi qui en contient
+ * (onclick = injection de script, constaté le 16/12/2026), et l'écran l'affiche en texte brut : on
+ * recopie « Position GPS 45.1, 6.2 - 12m ». Toute autre balise est retirée, par la même prudence.
+ */
+const RE_POSITION_GPS = /<i\b[^>]*map\.setView\(L\.latLng\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)[^>]*>\s*<\/i>/gi
+function contenuLisible(contenu: string) {
+  return contenu
+    .replace(RE_POSITION_GPS, (_, lat, lon) => `Position GPS ${Number(lat).toFixed(5)}, ${Number(lon).toFixed(5)}`)
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+}
+
 type LigneMessageSupabase = {
   id_status: number; content: string; origin: string | null; type: string; created_at: string; event_id: number | null
   squad_code: string | null; squad_code_auteur: string | null; barre: boolean | null; equipe: string | null
@@ -1212,7 +1226,7 @@ async function synchroniserMainCourante(params: { jours?: number; debut?: string
     brutes.filter((m) => m.events?.statut !== 'brouillon' && !ignoreDeLaMc(String(m.content ?? '')))
   ).map((m) => ({
     idStatus: m.id_status,
-    content: String(m.content ?? ''),
+    content: contenuLisible(String(m.content ?? '')),
     origin: m.origin,
     type: m.type,
     createdAt: m.created_at,
