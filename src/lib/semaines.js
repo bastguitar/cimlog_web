@@ -54,7 +54,10 @@ export const semaineSuivante = (debut) => {
 export function numeroSemaine(date) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
   // Jeudi de la même semaine ISO : c'est lui qui donne l'année de référence.
-  d.setUTCDate(d.getUTCDate() + 4 - ((d.getUTCDay() + 6) % 7))
+  // (lundi = 0 … dimanche = 6, donc + 3 : « + 4 » visait le vendredi et décalait d'un cran
+  // toute une année dont le 1er janvier tombe un vendredi — 2027 entier, dès le 28/12/2026.
+  // Corrigé comme dans Track'Alerte le 14/12/2026.)
+  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7))
   const premier = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
   return Math.ceil(((d - premier) / 86400000 + 1) / 7)
 }

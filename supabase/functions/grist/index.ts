@@ -787,7 +787,8 @@ async function chargerGrades() {
 // changement n'écrit rien dans Grist, et n'allonge donc pas l'historique du document.
 // ---------------------------------------------------------------------------
 
-type TypeColonneRef = 'Text' | 'Numeric' | 'Int' | 'Bool'
+// DateTime : secondes depuis 1970 (avec les millisecondes), comparées comme un nombre.
+type TypeColonneRef = 'Text' | 'Numeric' | 'Int' | 'Bool' | 'DateTime:Europe/Paris'
 type LigneRef = Record<string, unknown>
 type ConfigReferentiel = {
   table: string
@@ -887,6 +888,8 @@ const REFERENTIELS: ConfigReferentiel[] = [
 function memeValeur(a: unknown, b: unknown, type: TypeColonneRef) {
   if (type === 'Text') return texte(a) === texte(b)
   if (type === 'Bool') return Boolean(a) === Boolean(b)
+  // Entier vide : Grist peut le rendre 0 plutôt que null — les deux valent « vide » ici.
+  if (type === 'Int' && !Number(a) && !Number(b)) return true
   const na = nombreOuNull(a)
   const nb = nombreOuNull(b)
   return na === nb || (na !== null && nb !== null && Math.abs(na - nb) < 1e-9)
@@ -895,7 +898,7 @@ function memeValeur(a: unknown, b: unknown, type: TypeColonneRef) {
 const enTetesGrist = (apiKey: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` })
 
 /** Crée la table Grist si elle n'existe pas, et ajoute les colonnes qui lui manquent. */
-async function assurerTableGrist(docId: string, apiKey: string, config: ConfigReferentiel) {
+async function assurerTableGrist(docId: string, apiKey: string, config: Pick<ConfigReferentiel, 'table' | 'colonnes'>) {
   const base = `https://grist.numerique.gouv.fr/api/docs/${docId}/tables`
   const colonnes = (ids: string[]) => ids.map((id) => ({ id, fields: { label: id, type: config.colonnes[id] } }))
   const r = await fetch(`${base}/${config.table}/columns`, { headers: enTetesGrist(apiKey) })
@@ -944,6 +947,22 @@ async function synchroniserTable(docId: string, apiKey: string, config: ConfigRe
     throw new ErreurHttp(500, `${config.table} : ${source.length} lignes lues contre ${records.length} dans Grist, synchro annulée par prudence.`)
   }
 
+  return await ecrireDifferences(docId, apiKey, config, source, records)
+}
+
+/**
+ * Écrit dans Grist ce qui diffère entre `source` (les lignes voulues) et `records` (les lignes
+ * Grist correspondantes, avec leur id) : ajouts, modifications, suppressions — rien d'autre.
+ * Une ligne Grist sans clé, en double, ou absente de la source est supprimée.
+ */
+async function ecrireDifferences(
+  docId: string,
+  apiKey: string,
+  config: Pick<ConfigReferentiel, 'table' | 'cle' | 'colonnes'>,
+  source: LigneRef[],
+  records: Array<{ id: number; fields: LigneRef }>
+) {
+  const url = `https://grist.numerique.gouv.fr/api/docs/${docId}/tables/${config.table}`
   const existantes = new Map<string, { id: number; fields: LigneRef }>()
   const aSupprimer: number[] = []
   for (const rec of records) {
@@ -1027,6 +1046,403 @@ async function effectifsDuJourGrist(docId: string, apiKey: string, section: stri
   return lignes.map((e) => ({
     id: e.EffectifId, role: e.Role, nom: e.Nom, secouriste_id: videVersNull(e.SecouristeId), ordre: nombreOuNull(e.Ordre),
   }))
+}
+
+// ---------------------------------------------------------------------------
+// Main courante de Track'Alerte recopiée dans Grist (demandé le 16/12/2026) : Track'Log la montre en
+// lecture seule (onglet « Main courante », src/pages/MainCourante.jsx), à la place de l'export PDF
+// de Track'Alerte. Une fois la copie faite, les messages anciens pourront être purgés de Supabase
+// (données personnelles hors de la zone sécurisée) sans que Track'Log les perde.
+//
+// Table Grist MainCourante, une ligne par message, telle que l'écran de Track'Alerte l'affiche
+// (prises d'intervention fondues en « Secouristes X / Y avisés… », en-tête de brouillon retiré) ;
+// Postes = la ou les mains courantes où le message apparaît (« ,CRS73,CRS73M, »), calculées avec
+// les règles de Track'Alerte (renforts, transmissions, famille de postes, ligne d'alerte) : c'est
+// sur elle que se fait le filtrage par poste à la lecture.
+//
+// Synchro par FENÊTRE glissante (`jours`, 2 par défaut) : seuls les messages créés depuis sont
+// relus dans Supabase et comparés aux lignes Grist de la même période ; rien d'antérieur n'est
+// jamais touché. C'est ce qui permettra de purger Supabase : un message purgé hors de la fenêtre
+// reste dans Grist. Un rayage, un rattachement ou une réaction posés après la fenêtre ne remontent
+// pas (voir sql/main_courante_grist.sql, passage horaire sur 8 jours). Reprise de l'historique :
+// `debut`/`fin` explicites, un mois à la fois.
+// ---------------------------------------------------------------------------
+
+const TABLE_MC = 'MainCourante'
+const COLONNES_MC: Record<string, TypeColonneRef> = {
+  IdStatus: 'Int', CreeLe: 'DateTime:Europe/Paris', Postes: 'Text', EventId: 'Int', NumeroSecours: 'Text',
+  SectionSecours: 'Text', TransmisePar: 'Text', Commune: 'Text', Lieu: 'Text', Activite: 'Text', StatutSecours: 'Text',
+  Type: 'Text', Origine: 'Text', Contenu: 'Text', SquadCode: 'Text', SquadCodeAuteur: 'Text', Barre: 'Bool',
+  ReponseA: 'Int', Equipe: 'Text', EquipeMembres: 'Text', MoyensEngages: 'Text', Reactions: 'Text',
+}
+const CONFIG_MC = { table: TABLE_MC, cle: 'IdStatus', colonnes: COLONNES_MC }
+
+// --- Règles de rangement, copie de track-alerte/src/lib/reglesMainCourante.js (même source que la
+// --- sauvegarde hebdomadaire des mains courantes). À garder identiques.
+type MessageMc = {
+  idStatus: number; content: string; origin: string | null; type: string; createdAt: string
+  eventId: number | null; localId: string | null; squadCode: string | null; squadCodeAuteur: string | null
+  reponseA: number | null; eventSquadCode: string | null; equipe: string | null; equipeMembres: string[]
+  com: string; lieu: string; transmisePar: string | null; barre: boolean; activity: string | null
+  statut: string | null; moyensEngages: unknown[]
+}
+
+const ignoreDeLaMc = (contenu: string) => contenu.startsWith('***ALERTE SECOURS')
+
+function messageVisible(m: MessageMc, maSection: string) {
+  const proprietaire = m.squadCode
+  if (!maSection || maSection === proprietaire) return true
+  if (m.transmisePar === maSection) return true
+  return (m.squadCodeAuteur ?? proprietaire) === maSection
+}
+
+function posteMcEnFamille(m: MessageMc, famille: Set<string>) {
+  const poste = m.eventSquadCode ?? null
+  return m.eventId != null && poste && famille.has(poste) ? poste : null
+}
+
+function messagesDesPostes(liste: MessageMc[], codesAffiches: string[], famille: Set<string>) {
+  const retenus = new Set(
+    liste.filter((x) => {
+      const poste = posteMcEnFamille(x, famille)
+      return poste ? codesAffiches.includes(poste) : codesAffiches.some((c) => messageVisible(x, c))
+    })
+  )
+  const secoursAffiches = new Set([...retenus].map((x) => x.eventId).filter((id) => id != null))
+  return liste.filter(
+    (x) =>
+      retenus.has(x) ||
+      (x.origin === 'Système' &&
+        x.eventId != null &&
+        (secoursAffiches.has(x.eventId) || codesAffiches.includes(x.eventSquadCode ?? '')))
+  )
+}
+
+const RE_PRISE = /^(.+?) a pris l['’]intervention n°(\S+)/
+const DELAI_PRISES_MS = 10 * 60 * 1000
+
+function nomDeFamille(libelle: string) {
+  const mots = libelle.trim().split(/\s+/)
+  const nom: string[] = []
+  for (const m of mots) {
+    if (/\p{Ll}/u.test(m) || !/\p{Lu}/u.test(m)) break
+    nom.push(m)
+  }
+  return nom.length && nom.length < mots.length ? nom.join(' ') : libelle.trim()
+}
+
+/** Prises d'intervention d'un même départ fondues en une ligne (voir reglesMainCourante.js). */
+function avisesDuSecours<T extends { type: string; content: string; created_at: string; event_id: number | null }>(liste: T[]): T[] {
+  const prises = liste
+    .map((m) => ({ m, r: m.type === 'message' ? String(m.content ?? '').match(RE_PRISE) : null }))
+    .filter((p) => p.r)
+    .sort((a, b) => new Date(a.m.created_at).getTime() - new Date(b.m.created_at).getTime())
+  if (!prises.length) return liste
+  const remplace = new Map<T, string | null>()
+  const groupes: Array<{ cle: string; debut: number; premier: T; numero: string; noms: string[] }> = []
+  for (const p of prises) {
+    const cle = `${p.m.event_id ?? ''}|${p.r![2]}`
+    const t = new Date(p.m.created_at).getTime()
+    const g = groupes.find((x) => x.cle === cle && t - x.debut <= DELAI_PRISES_MS)
+    const nom = nomDeFamille(p.r![1])
+    if (g) {
+      if (!g.noms.includes(nom)) g.noms.push(nom)
+      remplace.set(p.m, null)
+    } else groupes.push({ cle, debut: t, premier: p.m, numero: p.r![2], noms: [nom] })
+  }
+  for (const g of groupes) {
+    remplace.set(
+      g.premier,
+      g.noms.length > 1 ? `Secouristes ${g.noms.join(' / ')} avisés du secours n°${g.numero}` : `Secouriste ${g.noms[0]} avisé du secours n°${g.numero}`
+    )
+  }
+  const sortie: T[] = []
+  for (const m of liste) {
+    if (!remplace.has(m)) sortie.push(m)
+    else if (remplace.get(m) !== null) sortie.push({ ...m, content: remplace.get(m)! })
+  }
+  return sortie
+}
+// --- Fin de la copie.
+
+type LigneMessageSupabase = {
+  id_status: number; content: string; origin: string | null; type: string; created_at: string; event_id: number | null
+  squad_code: string | null; squad_code_auteur: string | null; barre: boolean | null; equipe: string | null
+  equipe_membres: string[] | null; reponse_a: number | null
+  events: {
+    local_id: unknown; squad_code: string | null; com: string | null; lieu: string | null; statut: string | null
+    transmise_par: string | null; activity: string | null; moyens_engages: unknown
+  } | null
+}
+
+const epoch = (iso: string) => new Date(iso).getTime() / 1000
+
+/** Bornes de la synchro : `debut`/`fin` (ISO) explicites, sinon les `jours` derniers jours jusqu'à maintenant. */
+function fenetreMc(params: { jours?: number; debut?: string; fin?: string }) {
+  if (params.debut) {
+    const debut = new Date(params.debut)
+    const fin = params.fin ? new Date(params.fin) : new Date(Date.now() + 24 * 3600 * 1000)
+    if (isNaN(debut.getTime()) || isNaN(fin.getTime()) || fin <= debut) throw new ErreurHttp(400, 'Période invalide.')
+    return { debut, fin }
+  }
+  const jours = Math.min(Math.max(Number(params.jours) || 2, 1), 40)
+  return { debut: new Date(Date.now() - jours * 24 * 3600 * 1000), fin: new Date(Date.now() + 24 * 3600 * 1000) }
+}
+
+async function synchroniserMainCourante(params: { jours?: number; debut?: string; fin?: string }) {
+  const { debut, fin } = fenetreMc(params)
+  const cles = await lireCleGrist()
+
+  const [brutes, sections, reactions] = await Promise.all([
+    toutesLesLignes(
+      'messages',
+      'id_status, content, origin, type, created_at, event_id, squad_code, squad_code_auteur, barre, equipe, equipe_membres, reponse_a, ' +
+        'events(local_id, squad_code, com, lieu, statut, transmise_par, activity, moyens_engages)',
+      'id_status',
+      (q) => q.gte('created_at', debut.toISOString()).lt('created_at', fin.toISOString())
+    ) as Promise<unknown> as Promise<LigneMessageSupabase[]>,
+    toutesLesLignes('sections', 'code, parent_code, formation, actif', 'code'),
+    // Table minuscule (quelques dizaines de pouces) : lue entière plutôt que par liste d'ids.
+    toutesLesLignes('reactions_messages', 'id_status, auteur, sens', 'id_status'),
+  ])
+
+  // Même préparation que l'écran et la sauvegarde : pas de brouillon, pas d'en-tête générique,
+  // prises d'intervention fondues.
+  const liste: MessageMc[] = avisesDuSecours(
+    brutes.filter((m) => m.events?.statut !== 'brouillon' && !ignoreDeLaMc(String(m.content ?? '')))
+  ).map((m) => ({
+    idStatus: m.id_status,
+    content: String(m.content ?? ''),
+    origin: m.origin,
+    type: m.type,
+    createdAt: m.created_at,
+    eventId: m.event_id,
+    localId: m.events?.local_id != null ? String(m.events.local_id) : null,
+    squadCode: m.squad_code ?? m.events?.squad_code ?? null,
+    squadCodeAuteur: m.squad_code_auteur ?? null,
+    reponseA: m.reponse_a ?? null,
+    eventSquadCode: m.events?.squad_code ?? null,
+    equipe: m.equipe ?? null,
+    equipeMembres: m.equipe_membres ?? [],
+    com: m.events?.com ?? '',
+    lieu: m.events?.lieu ?? '',
+    transmisePar: m.events?.transmise_par ?? null,
+    barre: Boolean(m.barre),
+    activity: m.events?.activity ?? null,
+    statut: m.events?.statut ?? null,
+    moyensEngages: Array.isArray(m.events?.moyens_engages) ? (m.events!.moyens_engages as unknown[]) : [],
+  }))
+
+  // Mains courantes où paraît chaque message : une par poste actif, comme la sauvegarde
+  // hebdomadaire (famille = section mère et ses postes, vide si le poste est seul).
+  const actives = sections.filter((s) => s.actif)
+  const postesDe = new Map<number, Set<string>>()
+  for (const poste of actives) {
+    const code = texte(poste.code)
+    const mere = texte(poste.parent_code) || code
+    const famille = new Set(actives.filter((s) => s.code === mere || s.parent_code === mere).map((s) => texte(s.code)))
+    if (famille.size < 2) famille.clear()
+    for (const m of messagesDesPostes(liste, [code], famille)) {
+      if (!postesDe.has(m.idStatus)) postesDe.set(m.idStatus, new Set())
+      postesDe.get(m.idStatus)!.add(code)
+    }
+  }
+
+  const reactionsDe = new Map<number, Array<{ auteur: unknown; sens: unknown }>>()
+  for (const r of reactions) {
+    const id = Number(r.id_status)
+    if (!reactionsDe.has(id)) reactionsDe.set(id, [])
+    reactionsDe.get(id)!.push({ auteur: r.auteur, sens: r.sens })
+  }
+
+  const ligneGrist = (m: MessageMc, postes: string[]): LigneRef => ({
+    IdStatus: m.idStatus,
+    CreeLe: epoch(m.createdAt),
+    Postes: `,${postes.sort().join(',')},`,
+    EventId: m.eventId,
+    NumeroSecours: texte(m.localId),
+    SectionSecours: texte(m.eventSquadCode),
+    TransmisePar: texte(m.transmisePar),
+    Commune: texte(m.com),
+    Lieu: texte(m.lieu),
+    Activite: texte(m.activity),
+    StatutSecours: texte(m.statut),
+    Type: texte(m.type),
+    Origine: texte(m.origin),
+    Contenu: m.content,
+    SquadCode: texte(m.squadCode),
+    SquadCodeAuteur: texte(m.squadCodeAuteur),
+    Barre: m.barre,
+    ReponseA: m.reponseA,
+    Equipe: texte(m.equipe),
+    EquipeMembres: m.equipeMembres.length ? JSON.stringify(m.equipeMembres) : '',
+    MoyensEngages: m.moyensEngages.length ? JSON.stringify(m.moyensEngages) : '',
+    Reactions: reactionsDe.has(m.idStatus) ? JSON.stringify(reactionsDe.get(m.idStatus)) : '',
+  })
+
+  // Sections de formation (CNEAS) : dans le document de formation, jamais dans le vrai — comme
+  // leurs fiches. Sans document de formation configuré, elles ne sont pas recopiées.
+  const formation = new Set(sections.filter((s) => s.formation).map((s) => texte(s.code)))
+  const documents: Array<{ nom: string; docId: string; garder: (code: string) => boolean }> = [
+    { nom: 'principal', docId: cles.docId, garder: (c) => !formation.has(c) },
+  ]
+  if (cles.docIdFormation) documents.push({ nom: 'formation', docId: cles.docIdFormation, garder: (c) => formation.has(c) })
+
+  const resultats: Record<string, unknown> = { debut: debut.toISOString(), fin: fin.toISOString(), messagesLus: brutes.length }
+  for (const doc of documents) {
+    const source: LigneRef[] = []
+    for (const m of liste) {
+      const postes = [...(postesDe.get(m.idStatus) ?? [])].filter(doc.garder)
+      if (postes.length) source.push(ligneGrist(m, postes))
+    }
+    await assurerTableGrist(doc.docId, cles.apiKey, CONFIG_MC)
+    const existantes = await requeteGrist(
+      doc.docId,
+      cles.apiKey,
+      `select * from ${TABLE_MC} where CreeLe >= ? and CreeLe < ?`,
+      [epoch(debut.toISOString()), epoch(fin.toISOString())]
+    )
+    // Garde-fou, comme les référentiels : une lecture Supabase vide ou réduite de plus de moitié
+    // sur la période est une panne (ou une purge trop large), pas une vraie suppression.
+    if (existantes.length >= 50 && source.length < existantes.length / 2) {
+      resultats[doc.nom] = { erreur: `${source.length} messages lus contre ${existantes.length} dans Grist sur la période, synchro annulée par prudence.` }
+      continue
+    }
+    const records = existantes.map(({ id, ...fields }) => ({ id: id as number, fields }))
+    resultats[doc.nom] = await ecrireDifferences(doc.docId, cles.apiKey, CONFIG_MC, source, records)
+  }
+  return resultats
+}
+
+/** Jusqu'où remonter, le jour même, pour les messages des secours toujours en cours (comme Track'Alerte). */
+const JOURS_SECOURS_EN_COURS = 7
+
+/**
+ * Postes dont le poste connecté peut lire la main courante — mêmes règles que Track'Alerte
+ * (mc_postes_section, mc_regroupee_lannemezan.sql) : la sienne, et celles des autres postes de sa
+ * section quand la section mère a la main courante regroupée (Lannemezan). Jamais au-delà, même
+ * si Track'Log laisse par ailleurs consulter les fiches de toute la région. Le compte direction
+ * (pas de section_courante) n'y a pas accès.
+ */
+async function postesMcPermis(commeAppelant: ReturnType<typeof createClient>) {
+  const { data: moi, error } = await commeAppelant.rpc('section_courante')
+  if (error || !moi) throw new ErreurHttp(401, 'Poste non identifié.')
+  const { data, error: erreurSections } = await service
+    .from('sections')
+    .select('code, nom, parent_code, identifiant, mc_regroupee, formation')
+  if (erreurSections) throw new ErreurHttp(500, `Sections : ${erreurSections.message}`)
+  const sections = (data ?? []) as Array<{
+    code: string; nom: string; parent_code: string | null; identifiant: string | null; mc_regroupee: boolean | null; formation: boolean | null
+  }>
+  const poste = sections.find((s) => s.code === moi)
+  if (!poste) throw new ErreurHttp(403, 'Section inconnue.')
+  const mere = poste.parent_code ? sections.find((s) => s.code === poste.parent_code) : null
+  const freres = mere?.mc_regroupee
+    ? sections.filter((s) => s.parent_code === poste.parent_code && s.identifiant && s.code !== poste.code)
+    : []
+  const postes = [poste, ...freres.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))]
+  return {
+    poste: poste.code,
+    postes: postes.map((s) => ({ code: s.code, nom: s.nom })),
+    formation: new Set(sections.filter((s) => s.formation).map((s) => s.code)),
+  }
+}
+
+/** Lignes de la table MainCourante, à la forme des messages de Track'Alerte (messagesDuJour). */
+function versMessageApp(f: Record<string, unknown>) {
+  const json = (v: unknown) => {
+    if (!v) return []
+    try {
+      const x = JSON.parse(String(v))
+      return Array.isArray(x) ? x : []
+    } catch {
+      return []
+    }
+  }
+  return {
+    idStatus: Number(f.IdStatus),
+    content: texte(f.Contenu),
+    origin: videVersNull(f.Origine),
+    type: texte(f.Type),
+    createdAt: new Date(Number(f.CreeLe) * 1000).toISOString(),
+    eventId: Number(f.EventId) || null,
+    localId: videVersNull(f.NumeroSecours),
+    squadCode: videVersNull(f.SquadCode),
+    squadCodeAuteur: videVersNull(f.SquadCodeAuteur),
+    reponseA: Number(f.ReponseA) || null,
+    eventSquadCode: videVersNull(f.SectionSecours),
+    equipe: videVersNull(f.Equipe),
+    equipeMembres: json(f.EquipeMembres),
+    com: texte(f.Commune),
+    lieu: texte(f.Lieu),
+    transmisePar: videVersNull(f.TransmisePar),
+    barre: Boolean(f.Barre),
+    activity: videVersNull(f.Activite),
+    statut: videVersNull(f.StatutSecours),
+    moyensEngages: json(f.MoyensEngages),
+    reactions: json(f.Reactions),
+    postes: texte(f.Postes).split(',').filter(Boolean),
+  }
+}
+
+/**
+ * Main courante des postes demandés entre `debut` et `fin` (ISO ; `fin` absente = jusqu'à
+ * maintenant, et alors, comme l'écran de Track'Alerte, les messages des 7 jours précédents des
+ * secours toujours en cours). Ordre chronologique.
+ */
+async function lireMainCourante(
+  commeAppelant: ReturnType<typeof createClient>,
+  params: { postes?: string[]; debut?: string; fin?: string | null }
+) {
+  const permis = await postesMcPermis(commeAppelant)
+  const codesPermis = permis.postes.map((p) => p.code)
+  let codes = (params.postes ?? []).filter((c) => codesPermis.includes(c))
+  if (codes.length === 0) codes = [permis.poste]
+
+  const debut = new Date(String(params.debut ?? ''))
+  if (isNaN(debut.getTime())) throw new ErreurHttp(400, 'Date de début invalide.')
+  const jusquaMaintenant = !params.fin
+  const fin = jusquaMaintenant ? new Date(Date.now() + 24 * 3600 * 1000) : new Date(String(params.fin))
+  if (isNaN(fin.getTime()) || fin <= debut) throw new ErreurHttp(400, 'Période invalide.')
+  if (fin.getTime() - debut.getTime() > 400 * 24 * 3600 * 1000) throw new ErreurHttp(400, 'Période trop longue (400 jours au plus).')
+
+  // Même aiguillage que les fiches : le CNEAS lit le document de formation.
+  const cles = await lireCleGrist()
+  let docId = cles.docId
+  if (codes.every((c) => permis.formation.has(c))) {
+    if (!cles.docIdFormation) return { poste: permis.poste, postes: permis.postes, codes, dernierMessage: null, messages: [] }
+    docId = cles.docIdFormation
+  } else {
+    codes = codes.filter((c) => !permis.formation.has(c))
+  }
+
+  const filtrePostes = codes.map(() => 'Postes like ?').join(' or ')
+  const argsPostes = codes.map((c) => `%,${c},%`)
+  const lignes = await requeteGrist(
+    docId,
+    cles.apiKey,
+    `select * from ${TABLE_MC} where CreeLe >= ? and CreeLe < ? and (${filtrePostes}) order by CreeLe, IdStatus`,
+    [epoch(debut.toISOString()), epoch(fin.toISOString()), ...argsPostes]
+  )
+  let avant: Record<string, unknown>[] = []
+  if (jusquaMaintenant) {
+    const depuis = new Date(debut.getTime() - JOURS_SECOURS_EN_COURS * 24 * 3600 * 1000)
+    avant = await requeteGrist(
+      docId,
+      cles.apiKey,
+      `select * from ${TABLE_MC} where CreeLe >= ? and CreeLe < ? and EventId is not null and EventId != 0 and StatutSecours not in ('terminee', 'brouillon') and (${filtrePostes}) order by CreeLe, IdStatus`,
+      [epoch(depuis.toISOString()), epoch(debut.toISOString()), ...argsPostes]
+    )
+  }
+  // Heure de la dernière copie : le message le plus récent de toute la table (indice de fraîcheur).
+  const [dernier] = await requeteGrist(docId, cles.apiKey, `select max(CreeLe) as Dernier from ${TABLE_MC}`)
+  return {
+    poste: permis.poste,
+    postes: permis.postes,
+    codes,
+    dernierMessage: dernier?.Dernier ? new Date(Number(dernier.Dernier) * 1000).toISOString() : null,
+    messages: [...avant, ...lignes].map(versMessageApp),
+  }
 }
 
 /**
@@ -2138,6 +2554,11 @@ Deno.serve(async (requete) => {
       const resultats = await synchroniserReferentiels(docId, apiKey)
       return reponse({ ok: true, resultats })
     }
+    if (action === 'synchroniserMainCourante') {
+      await verifierSecretCron(requete)
+      const resultats = await synchroniserMainCourante(params)
+      return reponse({ ok: true, resultats })
+    }
     if (action === 'apercuSnosm') {
       await verifierSecretCron(requete)
       const { docId, apiKey } = await lireCleGrist()
@@ -2161,6 +2582,12 @@ Deno.serve(async (requete) => {
       const { docId, apiKey } = await lireCleGrist()
       const tables = await lireTablesReference(docId, apiKey)
       return reponse({ ok: true, ...tables })
+    }
+    // Main courante (copie de Track'Alerte, lecture seule) : périmètre propre, plus étroit que la
+    // région — voir postesMcPermis. Les squadCodes du client ne servent qu'à choisir parmi eux.
+    if (action === 'mainCourante') {
+      const resultat = await lireMainCourante(commeAppelant, params)
+      return reponse({ ok: true, ...resultat })
     }
     if (action === 'effectifsDuJour') {
       if (!(codesRegion ?? []).includes(params.section)) throw new ErreurHttp(403, 'Hors de votre région.')

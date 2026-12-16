@@ -4,6 +4,7 @@ import Connexion from './components/Connexion'
 import Registre from './pages/Registre'
 import CarteIGN from './pages/CarteIGN'
 import Stats from './pages/Stats'
+import MainCourante from './pages/MainCourante'
 import { deconnecter, posteConnecte } from './lib/session'
 import { supabase } from './lib/supabase'
 import { useFiltreSections } from './hooks/useFiltreSections'
@@ -75,6 +76,8 @@ export default function App() {
           <img src={logoTrackLog} alt="Track'Log" className="logo-entete" />
           <nav>
             <NavLink to="/" end>Registre secours</NavLink>
+            {/* Main courante de Track'Alerte, lecture seule — postes seulement (voir pages/MainCourante.jsx). */}
+            {!direction && <NavLink to="/main-courante">Main courante</NavLink>}
             <NavLink to="/carte">Carte IGN</NavLink>
             <NavLink to="/stats">Stats</NavLink>
           </nav>
@@ -152,6 +155,7 @@ export default function App() {
               <Route path="/" element={<Registre poste={poste} fSections={fSections} />} />
               <Route path="/carte" element={<CarteIGN poste={poste} fSections={fSections} />} />
               <Route path="/stats" element={<Stats poste={poste} fSections={fSections} />} />
+              {!direction && <Route path="/main-courante" element={<MainCourante poste={poste} />} />}
             </Routes>
           )}
         </main>

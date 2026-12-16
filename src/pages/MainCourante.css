@@ -1,0 +1,847 @@
+/*
+ * Main courante de Track'Alerte, en lecture seule (src/pages/MainCourante.jsx) — même dessin que
+ * la main courante plein écran du poste : règles reprises de track-alerte/src/Dashboard.css le
+ * 16/12/2026, classes préfixées « mct- » (Track'Log a déjà ses propres .nav-jour-mc, .numero-mc…
+ * pour le Registre et les Stats, qui ne doivent pas bouger). Toujours en clair, comme dans
+ * Track'Alerte, même si le navigateur est en mode sombre.
+ */
+.mct-panneau-main-courante {
+  --urgence: #c2410c;
+  --bordure: rgba(0, 0, 0, 0.16);
+  --texte: #1f2933;
+  --texte-doux: #667080;
+  color-scheme: light;
+  display: flex;
+  flex-direction: column;
+  height: calc(100svh - 104px);
+  min-height: 24rem;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+  color: var(--texte);
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.mct-panneau-main-courante button { font-family: inherit; }
+
+/* Fraîcheur de la copie Grist et rappel « lecture seule », à droite du bandeau. */
+.mct-info-copie-mc {
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  margin-right: 0.3rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+
+/* Pied de page : pastilles de filtre (sans zone d'écriture) puis rappel lecture seule. */
+.mct-composer-mc .mct-aide-jour-passe { padding: 0; border-top: none; text-align: left; }
+
+/* Les lignes ne s'ouvrent pas (rien à modifier ici) : pas de main au survol. */
+.mct-liste-main-courante .mct-ligne-mc { cursor: default; }
+
+.mct-liste-main-courante .erreur,
+.mct-vue-synoptique .erreur {
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+
+.mct-pastille-sg-mc { --couleur-secours: #0f766e; }
+
+.mct-bloc-effectifs-mc {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--bordure);
+  background: linear-gradient(#fffaf0, #fdf3de);
+  font-size: 0.82rem;
+}
+
+.mct-etiquette-effectifs-mc {
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--texte-doux);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mct-groupe-effectif-mc {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #f0deb0;
+}
+
+.mct-role-effectif-mc { font-weight: 700; color: #92650b; }
+
+li.mct-mc-rayee .mct-contenu-mc,
+li.mct-mc-rayee .mct-numero-mc,
+li.mct-mc-rayee .mct-commune-mc,
+li.mct-mc-rayee .mct-origine-mc {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.mct-entete-panneau-mc {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.55rem 0.7rem 0.55rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #0f766e, #115e59);
+}
+
+.mct-titre-panneau-mc { flex: 1; }
+
+.mct-nav-jour-mc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  text-transform: capitalize;
+}
+
+.mct-etiquette-jour-mc { min-width: 11rem; text-align: center; }
+
+.mct-bascule-mode-mc {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.15rem;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  margin-right: 0.3rem;
+}
+
+.mct-bascule-mode-mc button {
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: none;
+  padding: 0.25rem 0.7rem;
+  color: rgba(255, 255, 255, 0.85);
+  background: none;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mct-bascule-mode-mc button.actif { background: #fff; color: #115e59; }
+
+.mct-bascule-mode-mc button:not(.actif):hover { color: #fff; }
+
+.mct-periode-jour-mc {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-transform: none;
+}
+
+.mct-periode-jour-mc .mct-champ-date-mc {
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.3rem 0.5rem;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mct-periode-jour-mc .mct-champ-date-mc:hover { background: rgba(255, 255, 255, 0.26); }
+
+.mct-fleche-jour-mc {
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  width: 1.7rem;
+  height: 1.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.mct-fleche-jour-mc:disabled { opacity: 0.35; cursor: default; }
+
+.mct-fleche-jour-mc:not(:disabled):hover { background: rgba(255, 255, 255, 0.3); }
+
+.mct-calendrier-jour-mc { position: relative; display: inline-flex; }
+
+.mct-bouton-calendrier-mc {
+  width: 1.7rem;
+  height: 1.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.mct-bouton-calendrier-mc:hover { background: rgba(255, 255, 255, 0.3); }
+
+.mct-popup-calendrier-mc {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  padding: 0.6rem 0.6rem 0.5rem;
+  color: var(--texte);
+  font-family: system-ui, sans-serif;
+  font-weight: 400;
+  text-transform: none;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  cursor: default;
+}
+
+.mct-entete-calendrier-mc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.mct-entete-calendrier-mc span::first-letter { text-transform: uppercase; }
+
+.mct-entete-calendrier-mc button {
+  width: 1.7rem;
+  height: 1.7rem;
+  font-size: 1rem;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mct-entete-calendrier-mc button:hover:not(:disabled) { background: #ccfbf1; }
+
+.mct-entete-calendrier-mc button:disabled { opacity: 0.35; cursor: default; }
+
+.mct-grille-calendrier-mc {
+  border-collapse: separate;
+  border-spacing: 0 2px;
+  font-size: 0.78rem;
+}
+
+.mct-grille-calendrier-mc th {
+  padding: 0.15rem 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--texte-doux);
+}
+
+.mct-grille-calendrier-mc td { padding: 0; text-align: center; }
+
+.mct-grille-calendrier-mc .mct-col-semaine-mc {
+  width: 2.6rem;
+  padding-right: 0.35rem;
+  border-right: 1px solid #e5e7eb;
+  background: none;
+}
+
+.mct-grille-calendrier-mc td.mct-col-semaine-mc + td { border-left: 4px solid #fff; }
+
+.mct-grille-calendrier-mc th.mct-col-semaine-mc {
+  font-size: 0.6rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.mct-numero-semaine-mc {
+  display: inline-block;
+  min-width: 2.1rem;
+  padding: 0.1rem 0.25rem;
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #8a94a3;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+}
+
+.mct-semaine-alerte-mc td:not(.mct-col-semaine-mc) { background: #fef3c7; }
+
+.mct-semaine-alerte-mc td:nth-child(2) { border-radius: 6px 0 0 6px; }
+
+.mct-semaine-alerte-mc td:last-child { border-radius: 0 6px 6px 0; }
+
+.mct-semaine-alerte-mc .mct-numero-semaine-mc {
+  color: #fff;
+  background: #ea580c;
+  border-color: #ea580c;
+}
+
+.mct-jour-calendrier-mc {
+  width: 2rem;
+  height: 1.9rem;
+  font: inherit;
+  color: var(--texte);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mct-jour-calendrier-mc:hover:not(:disabled) { background: rgba(15, 118, 110, 0.12); }
+
+.mct-jour-calendrier-mc.hors-mois { color: #a3acb9; }
+
+.mct-jour-calendrier-mc.aujourdhui { border-color: #0f766e; font-weight: 700; }
+
+.mct-jour-calendrier-mc.choisi,
+.mct-jour-calendrier-mc.choisi:hover:not(:disabled) {
+  color: #fff;
+  font-weight: 700;
+  background: #0f766e;
+}
+
+.mct-jour-calendrier-mc:disabled { color: #d0d5dd; cursor: default; }
+
+.mct-legende-calendrier-mc {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  font-size: 0.7rem;
+  color: var(--texte-doux);
+}
+
+.mct-pastille-alerte-mc {
+  width: 0.9rem;
+  height: 0.6rem;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 3px;
+}
+
+.mct-bouton-aujourdhui-mc {
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: none;
+  padding: 0.28rem 0.7rem;
+  color: #115e59;
+  background: #fff;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mct-bouton-aujourdhui-mc:hover { background: #ecfdf5; }
+
+.mct-aide-jour-passe {
+  flex: none;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--texte-doux);
+  border-top: 1px solid var(--bordure);
+}
+
+.mct-bouton-synoptique-mc {
+  flex: none;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+  margin-right: 0.3rem;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mct-bouton-synoptique-mc:hover { background: rgba(255, 255, 255, 0.24); }
+
+.mct-filtre-postes-mc {
+  flex: none;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.3rem 0.5rem;
+  margin-right: 0.3rem;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mct-filtre-postes-mc option { color: #0f172a; }
+
+.mct-poste-mc {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.mct-liste-main-courante {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: rgba(255, 255, 255, 0.98);
+}
+
+.mct-liste-main-courante ul { list-style: none; margin: 0; padding: 0; }
+
+.mct-liste-main-courante li + li { border-top: 1px solid #eef0f3; }
+
+.mct-liste-main-courante .mct-fin-mc { height: 0; border-top: none; }
+
+.mct-vue-synoptique {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: rgba(255, 255, 255, 0.98);
+}
+
+.mct-grille-synoptique { display: grid; }
+
+.mct-cellule-coin-synoptique,
+.mct-repere-heure-synoptique {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.3rem 0.5rem;
+  background: #f8fafc;
+  border-right: 1px solid var(--bordure);
+  border-bottom: 1px solid var(--bordure);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--texte-doux);
+}
+
+.mct-cellule-coin-synoptique {
+  top: 0;
+  z-index: 4;
+  justify-content: flex-start;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.68rem;
+}
+
+.mct-repere-heure-synoptique.impair,
+.mct-cellule-synoptique.impair { background: #f8fafc; }
+
+.mct-entete-colonne-synoptique {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.4rem 0.6rem;
+  background: #fff;
+  border-right: 1px solid var(--bordure);
+  border-bottom: 1px solid var(--bordure);
+  border-top: 3px solid transparent;
+  overflow: hidden;
+}
+
+.mct-badge-colonne-synoptique {
+  align-self: flex-start;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.mct-lieu-colonne-synoptique {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--texte);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mct-activite-colonne-synoptique {
+  font-size: 0.66rem;
+  color: var(--texte-doux);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mct-cellule-synoptique {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.35rem;
+  border-right: 1px solid var(--bordure);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.mct-carte-synoptique {
+  padding: 0.3rem 0.5rem;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.mct-carte-synoptique time {
+  display: block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.68rem;
+  color: var(--texte-doux);
+  margin-bottom: 0.1rem;
+}
+
+.mct-carte-synoptique-systeme {
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.mct-liste-main-courante .aide {
+  padding: 0.8rem 0.9rem;
+  margin: 0;
+  color: var(--texte-doux);
+  font-size: 0.85rem;
+}
+
+.mct-ligne-mc {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(6rem, 10rem) minmax(5rem, 8rem) 1fr;
+  column-gap: 0.7rem;
+  align-items: baseline;
+  border-left: 3px solid var(--fil-intervention, transparent);
+}
+
+.mct-liste-main-courante button.mct-ligne-mc {
+  width: 100%;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mct-liste-main-courante button.mct-ligne-mc:hover { background: #f0fdfa; }
+
+.mct-heure-mc {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.mct-liste-main-courante time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--texte-doux);
+}
+
+.mct-secours-mc {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  line-height: 1.25;
+}
+
+.mct-ligne-numero-commune-mc {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mct-numero-mc {
+  font-weight: 700;
+  color: var(--urgence);
+}
+
+.mct-numero-mc.pastille {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.mct-commune-mc {
+  font-size: 0.75rem;
+  color: var(--texte-doux);
+}
+
+.mct-activite-mc {
+  font-size: 0.66rem;
+  color: var(--texte-doux);
+}
+
+.mct-origine-mc {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texte-doux);
+  overflow-wrap: anywhere;
+}
+
+.mct-message-mc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.5rem;
+  min-width: 0;
+}
+
+.mct-contenu-mc {
+  min-width: 0;
+  color: var(--texte);
+  /* Garde les sauts de ligne tapés dans la case de saisie (demandé) — sans
+     ça, un message rédigé sur plusieurs lignes retombait en un seul bloc
+     illisible une fois posé dans la main courante. */
+  white-space: pre-wrap;
+}
+
+.mct-contenu-mc.etape {
+  font-weight: 700;
+}
+
+.mct-contenu-mc.cloture {
+  font-weight: 700;
+  color: var(--urgence);
+}
+
+.mct-contenu-mc.mention-sg {
+  color: #9f1d1d;
+}
+
+.mct-contenu-mc.systeme {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 10px;
+  border-left: 3px solid var(--urgence);
+  background: #fff1e6;
+  color: #7c2d12;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.mct-etiquette-nouvelle-alerte {
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--urgence);
+}
+
+.mct-badge-medicalisation {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.mct-badge-medicalisation.med { background: #fecaca; color: #991b1b; }
+
+.mct-badge-medicalisation.non-med { background: #dcfce7; color: #166534; }
+
+.mct-badge-medicalisation.inconnue { background: #fef3c7; color: #92400e; }
+
+.mct-badge-moyens-engages {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.mct-ligne-mc-generale {
+  width: 100%;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.82rem;
+}
+
+.mct-numero-mc.general {
+  color: var(--texte-doux);
+  font-style: italic;
+  font-weight: 600;
+}
+
+.mct-composer-mc {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0.8rem;
+  border-top: 1px solid var(--bordure);
+  background: #f8fafc;
+}
+
+.mct-reactions-mc {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+
+.mct-reaction-mc {
+  padding: 0 0.35rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #f8fafc;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1.5;
+  color: #334155;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.mct-liste-main-courante li { position: relative; }
+
+.mct-etiquette-nouvelle-alerte.regulation { color: #64748b; }
+
+.mct-decision-regulation { font-weight: 700; }
+
+.mct-equipe-statut-mc {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0 0.4rem;
+  border-radius: 4px;
+  border: 1px solid;
+  font-size: 0.82em;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+
+.mct-equipe-statut-mc strong { font-weight: 700; }
+
+.mct-equipe-statut-mc.helico { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+
+.mct-equipe-statut-mc.terrestre { background: #f0fdf4; border-color: #86efac; color: #166534; }
+
+.mct-bloc-effectifs-mc.lecture-seule .mct-etiquette-effectifs-mc { cursor: default; text-decoration: none; }
+
+.mct-groupe-effectif-mc.aucun { font-style: italic; color: var(--texte-doux); }
+
+.mct-citation-mc {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0 0 0.2rem;
+  padding: 0.2rem 0.45rem;
+  border-left: 3px solid #2563eb;
+  border-radius: 0.3rem;
+  background: rgba(37, 99, 235, 0.07);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mct-citation-mc:hover { background: rgba(37, 99, 235, 0.13); }
+
+.mct-texte-citation-mc { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+
+.mct-texte-citation-mc strong { color: #1d4ed8; font-size: 0.75rem; }
+
+.mct-texte-citation-mc strong time { margin-left: 0.4rem; font-weight: 400; color: #64748b; }
+
+.mct-texte-citation-mc > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.mct-texte-citation-mc em { color: #64748b; }
+
+.mct-liste-main-courante li.mct-message-retrouve { animation: mct-message-retrouve 1.6s ease-out; }
+
+@keyframes mct-message-retrouve {
+  0%, 40% { background: #fef3c7; }
+  100% { background: transparent; }
+}
+
+.mct-pastilles-cible-mc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.mct-pastille-cible-mc {
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--couleur-secours, #94a3b8) 55%, #d7dce2);
+  border-radius: 999px;
+  /* Fond teinté même non sélectionnée — demandé le 11/10/2026 : avec un
+     simple fond blanc, seuls la bordure et le texte (petits, 0.78rem)
+     portaient la couleur de statut, trop discret pour se voir d'un coup
+     d'œil. Toujours la même palette que les onglets (voir couleurProgression,
+     lib/intervention.js — gris pour clôturé, pas rouge, demandé le 10/10/2026). */
+  background: color-mix(in srgb, var(--couleur-secours, #94a3b8) 14%, #fff);
+  color: var(--couleur-secours, #475569);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.mct-pastille-cible-mc:hover { border-color: var(--couleur-secours, #0f766e); }
+
+.mct-pastille-cible-mc.actif {
+  background: var(--couleur-secours, var(--accent-rubrique, #0f766e));
+  border-color: transparent;
+  color: #fff;
+}
+
+
+.mct-pastille-cible-mc .mct-poste-pastille-mc { font-weight: 600; }
