@@ -21,6 +21,7 @@
  */
 import { supabase } from './supabase'
 import { chargerGradesSecouristes } from './registre'
+import { tablesReference } from './tablesReference'
 
 // Grade (rang police) de chaque secouriste — demandé par l'utilisateur (02/10/2026) : préfixer le
 // nom partout où un secouriste est proposé/inscrit (Effectif engagé, Rédacteur, Signataire,
@@ -71,6 +72,23 @@ async function lireAnnuaire(requetePersonnes, codesRequete) {
 const avecGrade = (grade, nomPrenom) => (grade ? `${grade} ${nomPrenom}` : nomPrenom)
 
 /**
+ * Même liste que lireAnnuaire, lue dans le miroir Grist (voir tablesReference.js) : grade et nom de
+ * section y sont déjà sur chaque ligne. null si Grist n'a pas répondu : l'appelant relit Supabase.
+ * `garder` reproduit le filtre sur type_personnel de la requête Supabase équivalente.
+ */
+async function lireAnnuaireGrist(garder) {
+  const tables = await tablesReference()
+  if (!tables) return null
+  return tables.annuaire
+    .filter((p) => garder(p.type_personnel))
+    .map((p) => {
+      const nom = `${p.nom} ${p.prenom ?? ''}`.trim()
+      return { id: p.id, nom, libelle: avecGrade(p.grade, nom), section: p.section ?? 'Sans affectation' }
+    })
+    .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))
+}
+
+/**
  * Tout le personnel, toutes sections confondues, avec son affectation —
  * pour les champs SNOSM où n'importe quel secouriste peut être désigné
  * (Directeur d'enquête, Rédacteur, Signataire), pas seulement ceux de la
@@ -81,10 +99,12 @@ let cacheTous = null
 export async function chargerTousSecouristes(codesRequete) {
   if (cacheTous) return cacheTous
 
-  const liste = await lireAnnuaire(
-    supabase.from('annuaire_personnel').select('id, nom, prenom, section_id').eq('type_personnel', 'secouriste'),
-    codesRequete
-  )
+  const liste =
+    (await lireAnnuaireGrist((type) => type === 'secouriste')) ??
+    (await lireAnnuaire(
+      supabase.from('annuaire_personnel').select('id, nom, prenom, section_id').eq('type_personnel', 'secouriste'),
+      codesRequete
+    ))
   // Une liste vide n'est pas gardée : elle resterait sinon jusqu'au rechargement de la page.
   if (liste.length > 0) cacheTous = liste
   return liste
@@ -98,19 +118,23 @@ export async function chargerTousSecouristes(codesRequete) {
  * secouristes… propose les effectifs de la section »).
  */
 let cacheToutPersonnel = null
+const TYPES_TECHNIQUES = ['stagiaire', 'magasin', 'collectif']
 
 export async function chargerToutPersonnel(codesRequete) {
   if (cacheToutPersonnel) return cacheToutPersonnel
 
   // Types techniques exclus : ce ne sont pas des personnes (« MAGASIN STAGIAIRES » = compte
   // budgétaire du magasin central, comptes collectifs de section) — convention base matériel, 10/11/2026.
-  const liste = await lireAnnuaire(
-    supabase
-      .from('annuaire_personnel')
-      .select('id, nom, prenom, section_id')
-      .not('type_personnel', 'in', '(stagiaire,magasin,collectif)'),
-    codesRequete
-  )
+  // Un type vide est écarté aussi, comme le fait le « not in » de PostgreSQL.
+  const liste =
+    (await lireAnnuaireGrist((type) => type != null && !TYPES_TECHNIQUES.includes(type))) ??
+    (await lireAnnuaire(
+      supabase
+        .from('annuaire_personnel')
+        .select('id, nom, prenom, section_id')
+        .not('type_personnel', 'in', `(${TYPES_TECHNIQUES.join(',')})`),
+      codesRequete
+    ))
   if (liste.length > 0) cacheToutPersonnel = liste
   return liste
 }

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { tablesReference, parNom } from './tablesReference'
 
 /**
  * Codes des sections de FORMATION (`sections.formation`, ex. CRS74 = CNEAS) : interventions
@@ -8,11 +9,11 @@ import { supabase } from './supabase'
 let promesseCodesFormation = null
 export function codesFormation() {
   if (!promesseCodesFormation) {
-    promesseCodesFormation = supabase
-      .from('sections')
-      .select('code')
-      .eq('formation', true)
-      .then(({ data, error }) => {
+    promesseCodesFormation = tablesReference()
+      .then(async (tables) => {
+        // Miroir Grist (voir tablesReference.js) ; Supabase si Grist n'a pas répondu.
+        if (tables) return new Set(tables.sections.filter((s) => s.formation).map((s) => s.code))
+        const { data, error } = await supabase.from('sections').select('code').eq('formation', true)
         if (error) throw error
         return new Set((data ?? []).map((s) => s.code))
       })
@@ -127,6 +128,14 @@ export const sousGroupesDe = (squadCode) => SOUS_GROUPES[groupeDe(squadCode)] ??
 
 /** Centre/zoom du poste principal de chaque sous-groupe (`poste`) — pour cadrer la carte quand on bascule de département. */
 export async function positionsSousGroupes(sousGroupes) {
+  const codes = sousGroupes.map((g) => g.poste)
+  const tables = await tablesReference()
+  if (tables) {
+    const positions = tables.sections.filter((s) => codes.includes(s.code))
+    if (positions.length === codes.length) {
+      return Object.fromEntries(positions.map((p) => [p.code, { code: p.code, lat: p.lat, lon: p.lon, zoom: p.zoom }]))
+    }
+  }
   const { data, error } = await supabase
     .from('sections')
     .select('code, lat, lon, zoom')
@@ -148,6 +157,18 @@ export const couleurSection = (squadCode) => COULEUR_PAR_GROUPE.get(groupeDe(squ
  * région, jamais une intervention.
  */
 export async function sectionsDeLaRegion(codeSection) {
+  // Miroir Grist (voir tablesReference.js) ; Supabase si Grist n'a pas répondu ou ne connaît pas
+  // encore ce poste (créé depuis la dernière synchro).
+  const tables = await tablesReference()
+  const moi = tables?.sections.find((s) => s.code === codeSection)
+  if (moi) {
+    if (!moi.region) return []
+    return tables.sections
+      .filter((s) => GROUPES[s.code] && s.region === moi.region)
+      .sort(parNom)
+      .map((s) => ({ code: s.code, nom: s.nom, region: s.region, lat: s.lat, lon: s.lon, zoom: s.zoom, couleur: couleurSection(s.code) }))
+  }
+
   const { data, error } = await supabase.from('sections').select('code, nom, region').eq('code', codeSection).single()
   if (error) throw new Error(`Section : ${error.message}`)
   const region = data.region
@@ -173,6 +194,13 @@ export async function sectionsDeLaRegion(codeSection) {
  */
 export async function sectionsDesRegions(regions) {
   if (!regions?.length) return []
+  const tables = await tablesReference()
+  if (tables) {
+    return tables.sections
+      .filter((s) => GROUPES[s.code] && regions.includes(s.region))
+      .sort(parNom)
+      .map((s) => ({ code: s.code, nom: s.nom, region: s.region, lat: s.lat, lon: s.lon, zoom: s.zoom, couleur: couleurSection(s.code) }))
+  }
   const { data, error } = await supabase
     .from('sections')
     .select('code, nom, region, lat, lon, zoom')

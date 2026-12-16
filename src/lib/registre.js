@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { groupeDe } from './sections'
+import { tablesReference } from './tablesReference'
 
 /** Identité lisible d'une victime — nom, naissance, téléphone, ce qui existe. */
 export function formatIdentiteVictime(v) {
@@ -202,6 +203,14 @@ export async function chargerReferentiels(codesRequete) {
  */
 export async function chargerDestinationsEvac(squadCode) {
   const groupe = groupeDe(squadCode)
+  // Miroir Grist (voir tablesReference.js) ; Supabase si Grist n'a pas répondu.
+  const tables = await tablesReference()
+  if (tables) {
+    return tables.destinations
+      .filter((d) => d.actif && (d.groupe == null || d.groupe === groupe))
+      .sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0))
+      .map((d) => d.nom)
+  }
   const { data, error } = await supabase
     .from('ref_destinations_evac')
     .select('nom, ordre, groupe')

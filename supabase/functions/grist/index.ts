@@ -774,6 +774,261 @@ async function chargerGrades() {
   return grades
 }
 
+// ---------------------------------------------------------------------------
+// Tables de référence recopiées dans Grist (demandé le 16/12/2026) — pour que Track'Log puisse
+// quitter Supabase (projet d'hébergement sur l'intranet police) en n'y laissant que
+// l'identification : postes, destinations d'évacuation, annuaire + grades, effectifs de
+// permanence. Supabase reste la SOURCE (Cim'Alerte et le national matériel les écrivent) ; les
+// tables Ref* de Grist ne sont qu'un miroir, réécrit par synchroniserReferentiels (job planifié,
+// voir sql/referentiels_grist.sql) et lu par lireTablesReference / effectifsDuJourGrist. Ne jamais
+// les modifier à la main dans Grist : la synchro suivante écraserait la modification.
+//
+// Synchro par différence (ajouts, modifications, suppressions seulement) : une synchro sans
+// changement n'écrit rien dans Grist, et n'allonge donc pas l'historique du document.
+// ---------------------------------------------------------------------------
+
+type TypeColonneRef = 'Text' | 'Numeric' | 'Int' | 'Bool'
+type LigneRef = Record<string, unknown>
+type ConfigReferentiel = {
+  table: string
+  cle: string
+  colonnes: Record<string, TypeColonneRef>
+  lire: () => Promise<LigneRef[]>
+}
+
+const texte = (v: unknown) => (v === null || v === undefined ? '' : String(v))
+const nombreOuNull = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v))
+const videVersNull = (v: unknown) => (v === null || v === undefined || v === '' ? null : v)
+
+/** Toutes les lignes d'une table Supabase, par pages : chaque réponse est plafonnée à 1 000 lignes. */
+async function toutesLesLignes(
+  table: string,
+  colonnes: string,
+  tri: string,
+  // deno-lint-ignore no-explicit-any
+  filtre?: (q: any) => any
+): Promise<LigneRef[]> {
+  const lignes: LigneRef[] = []
+  const page = 1000
+  for (let debut = 0; ; debut += page) {
+    let q = service.from(table).select(colonnes).order(tri, { ascending: true }).range(debut, debut + page - 1)
+    if (filtre) q = filtre(q)
+    const { data, error } = await q
+    if (error) throw new ErreurHttp(500, `${table} : ${error.message}`)
+    lignes.push(...((data ?? []) as LigneRef[]))
+    if (!data || data.length < page) return lignes
+  }
+}
+
+const REFERENTIELS: ConfigReferentiel[] = [
+  {
+    table: 'RefSections',
+    cle: 'Code',
+    colonnes: {
+      Code: 'Text', Nom: 'Text', Identifiant: 'Text', Groupe: 'Text', ParentCode: 'Text', Region: 'Text',
+      Lat: 'Numeric', Lon: 'Numeric', Zoom: 'Int', Formation: 'Bool', AnnuaireSectionId: 'Text',
+    },
+    lire: async () =>
+      (await toutesLesLignes('sections', 'code, nom, identifiant, groupe, parent_code, region, lat, lon, zoom, formation, annuaire_section_id', 'code')).map((s) => ({
+        Code: texte(s.code), Nom: texte(s.nom), Identifiant: texte(s.identifiant), Groupe: texte(s.groupe),
+        ParentCode: texte(s.parent_code), Region: texte(s.region), Lat: nombreOuNull(s.lat), Lon: nombreOuNull(s.lon),
+        Zoom: nombreOuNull(s.zoom), Formation: Boolean(s.formation), AnnuaireSectionId: texte(s.annuaire_section_id),
+      })),
+  },
+  {
+    table: 'RefDestinationsEvac',
+    cle: 'DestinationId',
+    colonnes: { DestinationId: 'Text', Nom: 'Text', Ordre: 'Int', Groupe: 'Text', Lat: 'Numeric', Lon: 'Numeric', Actif: 'Bool' },
+    lire: async () =>
+      (await toutesLesLignes('ref_destinations_evac', 'id, nom, ordre, groupe, lat, lon, actif', 'id')).map((d) => ({
+        DestinationId: texte(d.id), Nom: texte(d.nom), Ordre: nombreOuNull(d.ordre), Groupe: texte(d.groupe),
+        Lat: nombreOuNull(d.lat), Lon: nombreOuNull(d.lon), Actif: Boolean(d.actif),
+      })),
+  },
+  {
+    // Annuaire des personnels (miroir quotidien de la base matériel, voir src/lib/annuaire.js) avec,
+    // sur la même ligne, le nom de la section d'affectation et le grade (matricules_secouristes).
+    // Jamais l'e-mail, le mot de passe ni le matricule : ils ne sont pas lus ici.
+    table: 'RefAnnuaire',
+    cle: 'AnnuaireId',
+    colonnes: { AnnuaireId: 'Text', Nom: 'Text', Prenom: 'Text', TypePersonnel: 'Text', SectionId: 'Text', Section: 'Text', Grade: 'Text' },
+    lire: async () => {
+      const [personnes, sectionsAnnuaire, grades] = await Promise.all([
+        toutesLesLignes('annuaire_personnel', 'id, nom, prenom, type_personnel, section_id', 'id'),
+        toutesLesLignes('annuaire_sections_externes', 'id, nom', 'id'),
+        toutesLesLignes('matricules_secouristes', 'secouriste_id, grade', 'secouriste_id', (q) => q.not('grade', 'is', null)),
+      ])
+      const nomDeSection = new Map(sectionsAnnuaire.map((s) => [texte(s.id), texte(s.nom)]))
+      const gradeDe = new Map(grades.filter((g) => g.secouriste_id).map((g) => [texte(g.secouriste_id), texte(g.grade)]))
+      return personnes.map((p) => ({
+        AnnuaireId: texte(p.id), Nom: texte(p.nom), Prenom: texte(p.prenom), TypePersonnel: texte(p.type_personnel),
+        SectionId: texte(p.section_id), Section: nomDeSection.get(texte(p.section_id)) ?? '', Grade: gradeDe.get(texte(p.id)) ?? '',
+      }))
+    },
+  },
+  {
+    // Effectifs de permanence (main courante de Cim'Alerte) des 400 derniers jours : Track'Log ne
+    // s'en sert que pour proposer l'effectif du jour d'une fiche, remplie au plus tard quelques
+    // semaines après. Jour en texte « AAAA-MM-JJ » : pas de fuseau horaire à interpréter.
+    table: 'RefEffectifsPermanence',
+    cle: 'EffectifId',
+    colonnes: { EffectifId: 'Text', SectionCode: 'Text', Jour: 'Text', Role: 'Text', Nom: 'Text', SecouristeId: 'Text', Ordre: 'Int' },
+    lire: async () => {
+      const limite = new Date(Date.now() - 400 * 24 * 3600 * 1000).toISOString().slice(0, 10)
+      return (await toutesLesLignes('effectifs_mc', 'id, section_code, jour, role, nom, secouriste_id, ordre', 'id', (q) => q.gte('jour', limite))).map((e) => ({
+        EffectifId: texte(e.id), SectionCode: texte(e.section_code), Jour: texte(e.jour), Role: texte(e.role),
+        Nom: texte(e.nom), SecouristeId: texte(e.secouriste_id), Ordre: nombreOuNull(e.ordre),
+      }))
+    },
+  },
+]
+
+/** Même valeur des deux côtés ? Grist rend '' pour un texte vide, null ou 0/1 selon le type. */
+function memeValeur(a: unknown, b: unknown, type: TypeColonneRef) {
+  if (type === 'Text') return texte(a) === texte(b)
+  if (type === 'Bool') return Boolean(a) === Boolean(b)
+  const na = nombreOuNull(a)
+  const nb = nombreOuNull(b)
+  return na === nb || (na !== null && nb !== null && Math.abs(na - nb) < 1e-9)
+}
+
+const enTetesGrist = (apiKey: string) => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` })
+
+/** Crée la table Grist si elle n'existe pas, et ajoute les colonnes qui lui manquent. */
+async function assurerTableGrist(docId: string, apiKey: string, config: ConfigReferentiel) {
+  const base = `https://grist.numerique.gouv.fr/api/docs/${docId}/tables`
+  const colonnes = (ids: string[]) => ids.map((id) => ({ id, fields: { label: id, type: config.colonnes[id] } }))
+  const r = await fetch(`${base}/${config.table}/columns`, { headers: enTetesGrist(apiKey) })
+  if (r.status === 404 || r.status === 400) {
+    const creation = await fetch(base, {
+      method: 'POST',
+      headers: enTetesGrist(apiKey),
+      body: JSON.stringify({ tables: [{ id: config.table, columns: colonnes(Object.keys(config.colonnes)) }] }),
+    })
+    if (!creation.ok) throw new ErreurHttp(502, `Grist (création ${config.table}) : ${creation.status} ${await creation.text()}`)
+    return
+  }
+  if (!r.ok) throw new ErreurHttp(502, `Grist (${config.table}) : ${r.status} ${await r.text()}`)
+  const { columns } = (await r.json()) as { columns: Array<{ id: string }> }
+  const existantes = new Set(columns.map((c) => c.id))
+  const manquantes = Object.keys(config.colonnes).filter((id) => !existantes.has(id))
+  if (manquantes.length === 0) return
+  const ajout = await fetch(`${base}/${config.table}/columns`, {
+    method: 'POST',
+    headers: enTetesGrist(apiKey),
+    body: JSON.stringify({ columns: colonnes(manquantes) }),
+  })
+  if (!ajout.ok) throw new ErreurHttp(502, `Grist (colonnes ${config.table}) : ${ajout.status} ${await ajout.text()}`)
+}
+
+/** Envoie une requête Grist par paquets de 500 lignes. */
+async function parPaquets<T>(elements: T[], envoyer: (paquet: T[]) => Promise<Response>, quoi: string) {
+  for (let i = 0; i < elements.length; i += 500) {
+    const r = await envoyer(elements.slice(i, i + 500))
+    if (!r.ok) throw new ErreurHttp(502, `Grist (${quoi}) : ${r.status} ${await r.text()}`)
+  }
+}
+
+async function synchroniserTable(docId: string, apiKey: string, config: ConfigReferentiel) {
+  const source = await config.lire()
+  await assurerTableGrist(docId, apiKey, config)
+
+  const url = `https://grist.numerique.gouv.fr/api/docs/${docId}/tables/${config.table}`
+  const r = await fetch(`${url}/records`, { headers: enTetesGrist(apiKey) })
+  if (!r.ok) throw new ErreurHttp(502, `Grist (lecture ${config.table}) : ${r.status} ${await r.text()}`)
+  const { records } = (await r.json()) as { records: Array<{ id: number; fields: LigneRef }> }
+
+  // Garde-fou : une source vide ou réduite de plus de moitié est une panne côté Supabase (comme
+  // pour synchroniser_annuaire_personnel), pas une vraie suppression — on ne touche à rien.
+  if (records.length > 0 && source.length < records.length / 2) {
+    throw new ErreurHttp(500, `${config.table} : ${source.length} lignes lues contre ${records.length} dans Grist, synchro annulée par prudence.`)
+  }
+
+  const existantes = new Map<string, { id: number; fields: LigneRef }>()
+  const aSupprimer: number[] = []
+  for (const rec of records) {
+    const cle = texte(rec.fields[config.cle])
+    if (!cle || existantes.has(cle)) aSupprimer.push(rec.id)
+    else existantes.set(cle, rec)
+  }
+
+  const ajouts: Array<{ fields: LigneRef }> = []
+  const modifications: Array<{ id: number; fields: LigneRef }> = []
+  const vues = new Set<string>()
+  for (const ligne of source) {
+    const cle = texte(ligne[config.cle])
+    if (!cle || vues.has(cle)) continue
+    vues.add(cle)
+    const existante = existantes.get(cle)
+    if (!existante) ajouts.push({ fields: ligne })
+    else if (Object.entries(config.colonnes).some(([col, type]) => !memeValeur(existante.fields[col], ligne[col], type))) {
+      modifications.push({ id: existante.id, fields: ligne })
+    }
+  }
+  for (const [cle, rec] of existantes) if (!vues.has(cle)) aSupprimer.push(rec.id)
+
+  const enTetes = enTetesGrist(apiKey)
+  await parPaquets(ajouts, (p) => fetch(`${url}/records`, { method: 'POST', headers: enTetes, body: JSON.stringify({ records: p }) }), `ajout ${config.table}`)
+  await parPaquets(modifications, (p) => fetch(`${url}/records`, { method: 'PATCH', headers: enTetes, body: JSON.stringify({ records: p }) }), `modification ${config.table}`)
+  await parPaquets(aSupprimer, (p) => fetch(`${url}/data/delete`, { method: 'POST', headers: enTetes, body: JSON.stringify(p) }), `suppression ${config.table}`)
+
+  return { lignes: vues.size, ajouts: ajouts.length, modifications: modifications.length, suppressions: aSupprimer.length }
+}
+
+/** Recopie toutes les tables de référence ; l'échec d'une table n'empêche pas les autres. */
+async function synchroniserReferentiels(docId: string, apiKey: string) {
+  const resultats: Record<string, unknown> = {}
+  for (const config of REFERENTIELS) {
+    try {
+      resultats[config.table] = await synchroniserTable(docId, apiKey, config)
+    } catch (e) {
+      resultats[config.table] = { erreur: (e as Error).message }
+    }
+  }
+  return resultats
+}
+
+/**
+ * Postes, destinations d'évacuation et annuaire (avec grade et nom de section), lus dans le miroir
+ * Grist, aux noms de colonnes de Supabase : l'appli les traite comme avant. Une table encore vide
+ * (synchro pas encore passée) renvoie une erreur 503 : l'appli relit alors Supabase.
+ */
+async function lireTablesReference(docId: string, apiKey: string) {
+  const [sections, destinations, annuaire] = await Promise.all([
+    requeteGrist(docId, apiKey, `select Code, Nom, Groupe, ParentCode, Region, Lat, Lon, Zoom, Formation, AnnuaireSectionId from RefSections`),
+    requeteGrist(docId, apiKey, `select Nom, Ordre, Groupe, Actif from RefDestinationsEvac`),
+    requeteGrist(docId, apiKey, `select AnnuaireId, Nom, Prenom, TypePersonnel, SectionId, Section, Grade from RefAnnuaire`),
+  ])
+  if (sections.length === 0 || destinations.length === 0 || annuaire.length === 0) {
+    throw new ErreurHttp(503, 'Tables de référence pas encore recopiées dans Grist.')
+  }
+  return {
+    sections: sections.map((s) => ({
+      code: s.Code, nom: s.Nom, groupe: videVersNull(s.Groupe), parent_code: videVersNull(s.ParentCode),
+      region: videVersNull(s.Region), lat: nombreOuNull(s.Lat), lon: nombreOuNull(s.Lon), zoom: nombreOuNull(s.Zoom),
+      formation: Boolean(s.Formation), annuaire_section_id: videVersNull(s.AnnuaireSectionId),
+    })),
+    destinations: destinations.map((d) => ({ nom: d.Nom, ordre: nombreOuNull(d.Ordre), groupe: videVersNull(d.Groupe), actif: Boolean(d.Actif) })),
+    annuaire: annuaire.map((p) => ({
+      id: p.AnnuaireId, nom: p.Nom, prenom: videVersNull(p.Prenom), type_personnel: videVersNull(p.TypePersonnel),
+      section_id: videVersNull(p.SectionId), section: videVersNull(p.Section), grade: videVersNull(p.Grade),
+    })),
+  }
+}
+
+/** Effectif de permanence d'un poste pour un jour (« AAAA-MM-JJ »), lu dans le miroir Grist. */
+async function effectifsDuJourGrist(docId: string, apiKey: string, section: string, jour: string) {
+  const lignes = await requeteGrist(
+    docId,
+    apiKey,
+    `select EffectifId, Role, Nom, SecouristeId, Ordre from RefEffectifsPermanence where SectionCode = ? and Jour = ? order by Ordre`,
+    [section, jour]
+  )
+  return lignes.map((e) => ({
+    id: e.EffectifId, role: e.Role, nom: e.Nom, secouriste_id: videVersNull(e.SecouristeId), ordre: nombreOuNull(e.Ordre),
+  }))
+}
+
 /**
  * COS/Téléphoniste du jour pour une section — Cim'Alerte ne remplit CosDuJour/TelephonisteDuJour
  * QUE sur le premier secours clôturé de la journée pour cette section (les suivants du même jour
@@ -1877,6 +2132,12 @@ Deno.serve(async (requete) => {
       const resultat = await exporterSnosm(docId, apiKey, params)
       return reponse({ ok: true, ...resultat })
     }
+    if (action === 'synchroniserReferentiels') {
+      await verifierSecretCron(requete)
+      const { docId, apiKey } = await lireCleGrist()
+      const resultats = await synchroniserReferentiels(docId, apiKey)
+      return reponse({ ok: true, resultats })
+    }
     if (action === 'apercuSnosm') {
       await verifierSecretCron(requete)
       const { docId, apiKey } = await lireCleGrist()
@@ -1889,6 +2150,25 @@ Deno.serve(async (requete) => {
 
     const { data: codesRegion, error: erreurRegion } = await commeAppelant.rpc('cimlog_squad_codes_region')
     if (erreurRegion) throw new ErreurHttp(401, 'Poste non identifié.')
+
+    // Tables de référence (miroir Grist, voir synchroniserReferentiels) : tout poste identifié les
+    // lit, comme il lit aujourd'hui `sections` ou l'annuaire dans Supabase — pas de squadCodes à
+    // fournir. Toujours le vrai document, jamais celui de formation.
+    if (action === 'tablesReference') {
+      // Un appel avec la seule clé publique (sans session de poste) ne lève pas d'erreur sur
+      // cimlog_squad_codes_region : il obtient une liste VIDE. Il faut donc l'exiger non vide.
+      if ((codesRegion ?? []).length === 0) throw new ErreurHttp(401, 'Poste non identifié.')
+      const { docId, apiKey } = await lireCleGrist()
+      const tables = await lireTablesReference(docId, apiKey)
+      return reponse({ ok: true, ...tables })
+    }
+    if (action === 'effectifsDuJour') {
+      if (!(codesRegion ?? []).includes(params.section)) throw new ErreurHttp(403, 'Hors de votre région.')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(params.jour ?? ''))) throw new ErreurHttp(400, 'Jour invalide.')
+      const { docId, apiKey } = await lireCleGrist()
+      const effectifs = await effectifsDuJourGrist(docId, apiKey, params.section, params.jour)
+      return reponse({ ok: true, effectifs })
+    }
 
     const squadCodesDemandes: string[] = params.squadCodes ?? []
     let squadCodes = squadCodesDemandes.filter((c) => (codesRegion ?? []).includes(c))
