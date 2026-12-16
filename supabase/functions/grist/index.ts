@@ -888,8 +888,8 @@ const REFERENTIELS: ConfigReferentiel[] = [
 function memeValeur(a: unknown, b: unknown, type: TypeColonneRef) {
   if (type === 'Text') return texte(a) === texte(b)
   if (type === 'Bool') return Boolean(a) === Boolean(b)
-  // Entier vide : Grist peut le rendre 0 plutôt que null — les deux valent « vide » ici.
-  if (type === 'Int' && !Number(a) && !Number(b)) return true
+  // Nombre vide : Grist peut le rendre 0 plutôt que null — les deux valent « vide » ici.
+  if ((type === 'Int' || type === 'Numeric') && !Number(a) && !Number(b)) return true
   const na = nombreOuNull(a)
   const nb = nombreOuNull(b)
   return na === nb || (na !== null && nb !== null && Math.abs(na - nb) < 1e-9)
@@ -1069,11 +1069,14 @@ async function effectifsDuJourGrist(docId: string, apiKey: string, section: stri
 // ---------------------------------------------------------------------------
 
 const TABLE_MC = 'MainCourante'
+// Identifiants en Numeric, pas en Int : les id_status récents (bigint, 13 chiffres) dépassent les
+// entiers 32 bits de Grist, qui les rangeait en texte brut — la ligne n'était alors jamais
+// reconnue et chaque passage la supprimait puis la recréait (constaté le 16/12/2026).
 const COLONNES_MC: Record<string, TypeColonneRef> = {
-  IdStatus: 'Int', CreeLe: 'DateTime:Europe/Paris', Postes: 'Text', EventId: 'Int', NumeroSecours: 'Text',
+  IdStatus: 'Numeric', CreeLe: 'DateTime:Europe/Paris', Postes: 'Text', EventId: 'Numeric', NumeroSecours: 'Text',
   SectionSecours: 'Text', TransmisePar: 'Text', Commune: 'Text', Lieu: 'Text', Activite: 'Text', StatutSecours: 'Text',
   Type: 'Text', Origine: 'Text', Contenu: 'Text', SquadCode: 'Text', SquadCodeAuteur: 'Text', Barre: 'Bool',
-  ReponseA: 'Int', Equipe: 'Text', EquipeMembres: 'Text', MoyensEngages: 'Text', Reactions: 'Text',
+  ReponseA: 'Numeric', Equipe: 'Text', EquipeMembres: 'Text', MoyensEngages: 'Text', Reactions: 'Text',
 }
 const CONFIG_MC = { table: TABLE_MC, cle: 'IdStatus', colonnes: COLONNES_MC }
 
