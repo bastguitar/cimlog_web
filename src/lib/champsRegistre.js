@@ -1,5 +1,5 @@
 import { estRegulation, estSansMoyen } from './moyens'
-import { remplacerAutre } from './optionsSnosm'
+import { libelleOrigineAlerte, remplacerAutre } from './optionsSnosm'
 
 /**
  * Contenu des cellules du Registre — partagé par l'écran (pages/Registre.jsx)
@@ -32,10 +32,10 @@ export const etatsMedicauxDe = (s) =>
     .filter(Boolean)
 
 // Origine de l'alerte : celle de la fiche SNOSM quand elle est renseignée (c'est elle qui part sur
-// le TO ; « AUTRE » remplacé par sa précision), sinon la valeur brute saisie dans Track'Alerte.
+// le TO ; « AUTRE » remplacé par sa précision, service des pistes entre parenthèses), sinon la
+// valeur brute saisie dans Track'Alerte.
 export const origineDe = (s) =>
-  (s.snosm_origine_alerte === 'AUTRE' ? s.snosm_origine_alerte_autre || 'AUTRE' : s.snosm_origine_alerte) ||
-  s.alert_origin
+  libelleOrigineAlerte(s.snosm_origine_alerte, s.snosm_origine_alerte_autre) || s.alert_origin
 
 // Pastille NON MED : seulement si un moyen CRS a réellement été engagé — sans moyen (ou régulation),
 // médicalisé ou non n'a pas de sens.

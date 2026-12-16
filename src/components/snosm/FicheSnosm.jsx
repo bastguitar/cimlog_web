@@ -21,6 +21,7 @@ import {
   OPTIONS_TYPE_INTERVENTION,
   snosmTypeOperationDepuis,
   OPTIONS_ORIGINE_ALERTE,
+  PRECISIONS_ORIGINE_ALERTE,
   OPTIONS_PPSM,
   OPTIONS_MEDICALISATION,
   OPTIONS_SUIVI_JUDICIAIRE,
@@ -109,7 +110,8 @@ const GROUPES_GENERAL = [
         type: 'radio-texte',
         options: OPTIONS_ORIGINE_ALERTE,
         champLie: 'snosm_origine_alerte_autre',
-        placeholderLie: 'Précision si « Autre »',
+        // Case de précision ouverte pour « Autre » et pour « Service des pistes » (lequel), reprise sur le TO.
+        precisionsLie: PRECISIONS_ORIGINE_ALERTE,
       },
     ],
   },
@@ -1635,7 +1637,8 @@ function ChampsLecture({ champs, source }) {
     // "[]" : jsonb vide côté Track'Alerte, sérialisé en texte tel quel par Grist — pas une vraie valeur.
     const vide = valeur == null || valeur === '' || valeur === '[]'
     // Précision d'un « Autre » : affichée seulement si un choix « autre » est encore sélectionné.
-    const valeurLiee = c.champLie && (c.type === 'radio-texte' || contientAutre(valeur)) ? source[c.champLie] : null
+    const precisionOuverte = c.type === 'radio-texte' ? !c.precisionsLie || Boolean(c.precisionsLie[valeur]) : contientAutre(valeur)
+    const valeurLiee = c.champLie && precisionOuverte ? source[c.champLie] : null
     return (
       <Detail key={c.cle} label={c.label}>
         {c.type === 'checkbox' ? (valeur ? 'Oui' : 'Non') : vide ? '—' : String(valeur)}

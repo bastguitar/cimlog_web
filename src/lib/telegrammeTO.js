@@ -13,6 +13,7 @@ import {
   snosmStatutDepuis,
   sexeDepuis,
   paysSnosmDepuis,
+  libelleOrigineAlerte,
 } from './optionsSnosm'
 
 /**
@@ -394,7 +395,7 @@ export function construireModeleTO(ficheBrute, { sectionNom, formation = false }
       numeroTexte: fiche.snosm_numero_texte || (fiche.local_id != null ? String(fiche.local_id) : null),
     },
     alerte: {
-      origine: fiche.snosm_origine_alerte === 'AUTRE' ? fiche.snosm_origine_alerte_autre : fiche.snosm_origine_alerte,
+      origine: libelleOrigineAlerte(fiche.snosm_origine_alerte, fiche.snosm_origine_alerte_autre),
       alerteLe: formatDateHeureTO(fiche.snosm_alerte_le || fiche.alert_at),
       departLe: formatDateHeureTO(fiche.snosm_depart_le),
       surLesLieux: formatDateHeureTO(fiche.snosm_arrivee_lieux_le),

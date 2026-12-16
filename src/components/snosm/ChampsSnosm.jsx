@@ -749,8 +749,15 @@ export function ChampAutocomplete({ label, valeur, onChange, options, icone }) {
   )
 }
 
-/** Boutons radio + une case de précision libre sur la même ligne (ex. Origine de l'alerte / « Autre »), comme le vrai formulaire SNOSM. */
-export function ChampRadioTexte({ label, valeur, onChange, options, valeurTexte, onChangeTexte, placeholderTexte, nomChamp }) {
+/**
+ * Boutons radio + une case de précision libre sur la même ligne (ex. Origine de l'alerte / « Autre »), comme le vrai
+ * formulaire SNOSM. Avec `precisions` ({ choix: invite }), la case n'apparaît que pour ces choix (ex. « Autre »,
+ * « Service des pistes ») avec leur propre invite — ou si elle contient déjà du texte, pour ne rien cacher de ce qui
+ * partira à l'export.
+ */
+export function ChampRadioTexte({ label, valeur, onChange, options, valeurTexte, onChangeTexte, placeholderTexte, precisions, nomChamp }) {
+  const inviteChoix = precisions?.[valeur]
+  const caseVisible = !precisions || Boolean(inviteChoix) || Boolean(valeurTexte)
   return (
     <div className="detail-fiche-edition detail-pleine-largeur">
       <span className="etiquette-detail-fiche">{label}</span>
@@ -769,12 +776,15 @@ export function ChampRadioTexte({ label, valeur, onChange, options, valeurTexte,
             </label>
           ))}
         </div>
-        <input
-          type="text"
-          placeholder={placeholderTexte}
-          value={valeurTexte ?? ''}
-          onChange={(e) => onChangeTexte(e.target.value)}
-        />
+        {caseVisible && (
+          <input
+            type="text"
+            aria-label={inviteChoix ?? placeholderTexte ?? `Précision (${label.toLowerCase()})`}
+            placeholder={inviteChoix ?? placeholderTexte}
+            value={valeurTexte ?? ''}
+            onChange={(e) => onChangeTexte(e.target.value)}
+          />
+        )}
       </div>
     </div>
   )
@@ -828,7 +838,7 @@ export function ChampSnosm(props) {
 }
 
 function ChampSnosmSeul({ description, valeur, onChange, secouristes, destinations, valeurLiee, onChangeLiee, brouillon, idPrefix }) {
-  const { label, type, options, placeholderLie } = description
+  const { label, type, options, placeholderLie, precisionsLie } = description
   // `name` unique par instance pour les champs radio — sans ça, plusieurs victimes rendant chacune
   // un champ "Sexe" (ou les radios avalanche par victime) partagent le même `name` dérivé du label,
   // et le regroupement natif des boutons radio par `name` (navigateur) entre en conflit avec l'état
@@ -900,6 +910,7 @@ function ChampSnosmSeul({ description, valeur, onChange, secouristes, destinatio
         valeurTexte={valeurLiee}
         onChangeTexte={onChangeLiee}
         placeholderTexte={placeholderLie}
+        precisions={precisionsLie}
         nomChamp={nomChamp}
       />
     )

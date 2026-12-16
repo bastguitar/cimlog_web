@@ -575,6 +575,25 @@ export function snosmTypeOperationDepuis(typeBrut) {
 // correspondance à construire.
 export const OPTIONS_ORIGINE_ALERTE = ['CODIS', 'SAMU', 'CORG', 'VICTIME TEMOIN', 'SERVICE DES PISTES', 'AUTRE']
 
+// Choix de l'origine qui ouvrent la case de précision (snosm_origine_alerte_autre), avec le texte
+// d'invite de chacun : « Autre » à préciser, et quel service des pistes (demande du 16/12/2026).
+export const PRECISIONS_ORIGINE_ALERTE = {
+  'SERVICE DES PISTES': 'Quel service des pistes ? (station, domaine…)',
+  AUTRE: 'Précision si « Autre »',
+}
+
+/**
+ * Origine de l'alerte telle qu'elle s'écrit sur le TO et dans le Registre : « AUTRE » remplacé par
+ * sa précision, « SERVICE DES PISTES » suivi du service entre parenthèses s'il a été indiqué. La
+ * précision d'un autre choix (texte resté d'un choix précédent) n'est pas reprise.
+ */
+export function libelleOrigineAlerte(origine, precision) {
+  const p = (precision ?? '').trim()
+  if (origine === 'AUTRE') return p || 'AUTRE'
+  if (origine === 'SERVICE DES PISTES' && p) return `SERVICE DES PISTES (${p})`
+  return origine || null
+}
+
 /**
  * Reclasse la valeur brute Track'Alerte (`ref_origines_alerte` : CODIS74,
  * SAMU38, PPSM Versoud, Pisteurs, Témoin en direct…) dans une des 6 cases
