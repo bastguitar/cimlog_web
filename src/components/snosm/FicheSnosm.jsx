@@ -823,7 +823,6 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
   // simplement rien de nouveau à écrire. S'efface tout seul après quelques secondes.
   const [confirmationSauvegarde, setConfirmationSauvegarde] = useState(false)
   const [erreur, setErreur] = useState(null)
-  const [confirmerAnnulation, setConfirmerAnnulation] = useState(false)
   const [effectifs, setEffectifs] = useState(fiche.effectifs_engages ?? [])
   // Opération sur plusieurs jours (recherche, 27/11/2026, demande Lannemezan) : qui était engagé
   // quel jour (J, rappelés à J+1, J+2…). DISCRET ET OPTIONNEL : rien ne s'affiche pour un secours
@@ -938,20 +937,6 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
     setErreur(null)
   }
 
-  /** Abandonne les modifications non enregistrées et referme la fenêtre — le bouton « Annuler » est
-   * au même niveau que « Enregistrer »/« TO » dans la barre d'actions, il doit donc agir comme eux
-   * sur la fenêtre entière, pas seulement réinitialiser des champs en silence (bug remonté par
-   * l'utilisateur : le bouton semblait « ne rien faire »). Passe par une confirmation (setConfirmerAnnulation)
-   * pour ne jamais perdre une saisie par un clic accidentel.
-   */
-  function annulerEdition() {
-    setBrouillonFiche(brouillonFicheDepuis(fiche, referentiels))
-    setBrouillonVictimes(brouillonVictimesDepuis(fiche))
-    setErreur(null)
-    setConfirmerAnnulation(false)
-    onFermer?.()
-  }
-
   function majChampFiche(cle, valeur) {
     setBrouillonFiche((b) => ({ ...b, [cle]: valeur }))
   }
@@ -1044,35 +1029,76 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
     }
   }
 
-  async function enregistrer() {
+  /* Enregistrement automatique pendant la saisie (décision de bastguitar le 30/12/2026) : plus de
+   * bouton « Enregistrer », les gens ne savaient pas sur quoi cliquer entre Annuler / Enregistrer /
+   * Créer le TO. Chaque modification est écrite ~1 s après la dernière frappe ; les écritures passent
+   * l'une après l'autre (file d'attente) pour ne jamais se croiser. Fermer la fenêtre (bouton, croix,
+   * Échap, clic à côté) écrit aussi ce qui restait en attente. */
+  const fileSauvegardeRef = useRef(Promise.resolve(true))
+  const minuteurSauvegardeRef = useRef(null)
+  const sauvegardeEnAttenteRef = useRef(false)
+  const ecrireRef = useRef(null)
+  ecrireRef.current = async () => {
+    const ficheAJour = await sauvegarderBrouillon()
+    await resynchroniserTOSiExistant(ficheAJour)
+  }
+
+  /** Écrit tout de suite ce qui est en attente (après les écritures déjà lancées). Renvoie vrai si
+   * tout est bien enregistré. */
+  function sauvegarderMaintenant() {
+    clearTimeout(minuteurSauvegardeRef.current)
+    if (!sauvegardeEnAttenteRef.current) return fileSauvegardeRef.current.then((ok) => ok || !sauvegardeEnAttenteRef.current)
+    sauvegardeEnAttenteRef.current = false
     setEnregistrement(true)
-    try {
-      const ficheAJour = await sauvegarderBrouillon()
-      await resynchroniserTOSiExistant(ficheAJour)
-      setErreur(null)
-      setConfirmationSauvegarde(true)
-      setTimeout(() => setConfirmationSauvegarde(false), 2500)
-    } catch (e) {
-      gererErreurSauvegarde(e)
-    } finally {
-      setEnregistrement(false)
+    fileSauvegardeRef.current = fileSauvegardeRef.current.then(async () => {
+      try {
+        await ecrireRef.current()
+        setErreur(null)
+        setConfirmationSauvegarde(true)
+        setTimeout(() => setConfirmationSauvegarde(false), 2500)
+        return true
+      } catch (e) {
+        // Réessayé au prochain enregistrement (sauf fiche figée entre-temps : 409).
+        if (e.codeErreur !== 409) sauvegardeEnAttenteRef.current = true
+        gererErreurSauvegarde(e)
+        return false
+      } finally {
+        setEnregistrement(false)
+      }
+    })
+    return fileSauvegardeRef.current
+  }
+  const sauvegarderMaintenantRef = useRef(sauvegarderMaintenant)
+  sauvegarderMaintenantRef.current = sauvegarderMaintenant
+
+  // Une modification du brouillon (fiche ou victimes) programme une écriture ~1 s plus tard.
+  const premierBrouillonRef = useRef(true)
+  useEffect(() => {
+    if (premierBrouillonRef.current) {
+      premierBrouillonRef.current = false
+      return
     }
+    if (!brouillonFiche) return
+    sauvegardeEnAttenteRef.current = true
+    clearTimeout(minuteurSauvegardeRef.current)
+    minuteurSauvegardeRef.current = setTimeout(() => sauvegarderMaintenantRef.current(), 1000)
+  }, [brouillonFiche, brouillonVictimes])
+
+  // Fenêtre refermée par la croix, Échap ou un clic à côté : on écrit ce qui restait en attente.
+  useEffect(() => () => {
+    if (sauvegardeEnAttenteRef.current) sauvegarderMaintenantRef.current()
+  }, [])
+
+  /** Bouton « Fermer » : écrit ce qui reste en attente, puis referme la fenêtre (reste ouverte en
+   * cas d'erreur, pour que le message soit vu). */
+  async function fermer() {
+    if (await sauvegarderMaintenant()) onFermer?.()
   }
 
   /** Bouton "Suivant" du bas de fiche — sauvegarde ce qui a été saisi sur l'onglet quitté avant de
    * passer au suivant (décision utilisateur), pour ne jamais perdre une saisie en cours de route. */
   async function passerAuSuivant(cleSuivante) {
-    setEnregistrement(true)
-    try {
-      const ficheAJour = await sauvegarderBrouillon()
-      await resynchroniserTOSiExistant(ficheAJour)
-      setErreur(null)
-      setSousOnglet(cleSuivante)
-    } catch (e) {
-      gererErreurSauvegarde(e)
-    } finally {
-      setEnregistrement(false)
-    }
+    if (await sauvegarderMaintenant()) setSousOnglet(cleSuivante)
   }
 
   /** Reconstruit le modèle du TO depuis la fiche à jour et l'enregistre (snosm_to_texte,
@@ -1114,6 +1140,10 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
     setErreur(null)
     const fenetre = window.open('', '_blank')
     try {
+      if (!(await sauvegarderMaintenant())) {
+        fenetre?.close()
+        return
+      }
       const ficheAJour = await sauvegarderBrouillon()
       const modele = await regenererModeleTO(ficheAJour)
       const doc = await genererPdfDepuisModele(modele)
@@ -1122,6 +1152,8 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
       doc.setProperties({ title: nom.replace(/\.pdf$/, '') })
       doc.save(nom)
       if (fenetre) fenetre.location.href = doc.output('bloburl')
+      // TO créé : la fenêtre de la fiche se referme toute seule (bastguitar, 30/12/2026).
+      onFermer?.()
     } catch (e) {
       fenetre?.close()
       gererErreurSauvegarde(e)
@@ -1588,17 +1620,12 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
       </div>
 
       <div className="actions-edition-fiche">
-        {confirmationSauvegarde && <span className="confirmation-sauvegarde-snosm">Enregistré ✓</span>}
-        {edition && (
-          <>
-            <button type="button" className="bouton-secondaire" onClick={() => setConfirmerAnnulation(true)} disabled={enregistrement}>
-              Annuler
-            </button>
-            <button type="button" className="bouton-principal" onClick={enregistrer} disabled={enregistrement}>
-              {enregistrement ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
-          </>
-        )}
+        {edition && enregistrement && <span className="confirmation-sauvegarde-snosm">Enregistrement…</span>}
+        {edition && !enregistrement && confirmationSauvegarde && <span className="confirmation-sauvegarde-snosm">Enregistré ✓</span>}
+        {/* Plus de bouton « Enregistrer » : la fiche s'enregistre toute seule pendant la saisie. */}
+        <button type="button" className="bouton-secondaire" onClick={fermer} disabled={creationTO}>
+          Fermer
+        </button>
         {/* Pas en lecture seule (autre section, compte direction) : « Créer le TO » enregistre le
             modèle dans la fiche, le serveur le refuserait. Le TO reste téléchargeable depuis le Registre. */}
         {pretPourTO && !lectureSeule && (
@@ -1608,21 +1635,6 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
         )}
       </div>
 
-      {confirmerAnnulation && (
-        <div className="fond-confirmation-snosm" onClick={() => setConfirmerAnnulation(false)}>
-          <div className="boite-confirmation-snosm" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <p>Fermer sans enregistrer les modifications ?</p>
-            <div className="actions-confirmation-snosm">
-              <button type="button" className="bouton-secondaire" onClick={() => setConfirmerAnnulation(false)}>
-                Non, continuer
-              </button>
-              <button type="button" className="bouton-principal" onClick={annulerEdition}>
-                Oui, fermer
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   )
