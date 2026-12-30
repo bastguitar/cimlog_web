@@ -65,6 +65,7 @@ import {
   modifierIntervention,
   modifierVictime,
   ajouterVictime,
+  supprimerVictime,
   ajouterEffectifEngage,
   modifierEffectifEngage,
   supprimerEffectifEngage,
@@ -965,6 +966,28 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
   /** Ajoute un impliqué saisi à la main (champs vierges) — pas connu de Track-Alerte, ex. un témoin
    * arrivé sur place et jamais remonté par l'appli mobile. Créé tout de suite côté Grist (même
    * logique que + Ajouter un effectif), pas seulement en local le temps d'un futur Enregistrer. */
+  /** Retire un impliqué ajouté par erreur (30/12/2026, remonté par une section : impossible
+   * jusqu'ici en rédigeant le TO). Ce qui restait à enregistrer part d'abord ; si le TO a déjà
+   * été créé, son contenu est remis à jour sans cet impliqué. */
+  async function retirerImplique(v) {
+    if (!window.confirm(`Retirer l'impliqué(e) ${v.local_id ?? ''} de la fiche ? Il ne figurera plus dans le TO.`)) return
+    if (!(await sauvegarderMaintenant())) return
+    try {
+      await supprimerVictime(v.id, fiche.id, codesRequete)
+      const ficheSans = { ...fiche, victimes: (fiche.victimes ?? []).filter((x) => x.id !== v.id) }
+      onFicheMaj((f) => ({ ...f, victimes: (f.victimes ?? []).filter((x) => x.id !== v.id) }))
+      setBrouillonVictimes((b) => {
+        const suite = { ...(b ?? {}) }
+        delete suite[v.id]
+        return suite
+      })
+      await resynchroniserTOSiExistant(ficheSans)
+      setErreur(null)
+    } catch (e) {
+      setErreur(e.message)
+    }
+  }
+
   async function ajouterImplique() {
     try {
       const id = await ajouterVictime(fiche.id, codesRequete)
@@ -1525,6 +1548,16 @@ export default function FicheSnosm({ fiche, codesRequete, onFicheMaj, sectionNom
                   <div className="entete-carte-victime">
                     <IconePersonneVictime />
                     <strong>Impliqué(e) {v.local_id ?? ''}</strong>
+                    {edition && (
+                      <button
+                        type="button"
+                        className="bouton-retirer-implique"
+                        onClick={() => retirerImplique(v)}
+                        title="Retirer cet impliqué ajouté par erreur"
+                      >
+                        Retirer
+                      </button>
+                    )}
                   </div>
                   {edition ? (
                     <>

@@ -4194,3 +4194,17 @@ main > * {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+/* Retirer un impliqué ajouté par erreur (30/12/2026). */
+.bouton-retirer-implique {
+  margin-left: auto;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.bouton-retirer-implique:hover { background: rgba(255, 255, 255, 0.15); }

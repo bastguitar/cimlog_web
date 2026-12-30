@@ -695,6 +695,18 @@ async function ajouterVictime(docId: string, apiKey: string, squadCodes: string[
   return gristId
 }
 
+/**
+ * Retire un impliqué ajouté par erreur (30/12/2026, remonté par une section :
+ * une victime ou un témoin en trop ne pouvait pas être retiré en rédigeant le
+ * TO). Mêmes garde-fous que pour le modifier : section, fiche non figée,
+ * impliqué bien rattaché à cette intervention. Les autres gardent leur numéro.
+ */
+async function supprimerVictime(docId: string, apiKey: string, squadCodes: string[], eventId: number, victimeId: number) {
+  await verifierEcritureAutorisee(docId, apiKey, squadCodes, eventId)
+  await verifierVictimeDeEvenement(docId, apiKey, victimeId, eventId)
+  await deleteGrist(docId, apiKey, 'Victimes', [victimeId])
+}
+
 async function listerEffectifs(docId: string, apiKey: string, squadCodes: string[], eventId: number) {
   await verifierEcritureAutorisee(docId, apiKey, squadCodes, eventId).catch(() => {
     // Lecture seule tolérée même fiche figée — seule l'écriture doit être bloquée.
@@ -2669,6 +2681,10 @@ Deno.serve(async (requete) => {
     if (action === 'ajouterVictime') {
       const id = await ajouterVictime(docId, apiKey, squadCodes, params.eventId)
       return reponse({ ok: true, id })
+    }
+    if (action === 'supprimerVictime') {
+      await supprimerVictime(docId, apiKey, squadCodes, params.eventId, params.victimeId)
+      return reponse({ ok: true })
     }
     if (action === 'listerEffectifs') {
       const effectifs = await listerEffectifs(docId, apiKey, squadCodes, params.eventId)

@@ -163,6 +163,11 @@ export async function ajouterVictime(eventId, codesRequete) {
   return id
 }
 
+/** Retire un impliqué ajouté par erreur (30/12/2026) — refusé si la fiche est figée (TO envoyé). */
+export async function supprimerVictime(victimeId, eventId, codesRequete) {
+  await appelerGrist('supprimerVictime', { squadCodes: codesRequete, eventId, victimeId })
+}
+
 /** Effectif CRS engagé (rôle, personne, dépassement horaire) — répétable, propre à l'onglet SNOSM. */
 export async function listerEffectifsEngages(eventId, codesRequete) {
   const { effectifs } = await appelerGrist('listerEffectifs', { squadCodes: codesRequete, eventId })
